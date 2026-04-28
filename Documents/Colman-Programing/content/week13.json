@@ -1,0 +1,28 @@
+{
+  "title": "דוגמה מסכמת — Student Manager",
+  "description": "שילוב כל המושגים: מחלקות, ירושה, STL, קבצים",
+  "topics": [
+    {
+      "id": "13",
+      "title": "Student Manager — Full Example",
+      "explanation": "דוגמה מסכמת שמשלבת את כל המושגים שנלמדו: מחלקות, ירושה, STL containers, קבצים, ו-smart pointers.",
+      "code": "#include <iostream>\n#include <vector>\n#include <memory>\n#include <fstream>\n#include <algorithm>\nusing namespace std;\n\nclass Person {\nprotected:\n    string name;\n    int age;\npublic:\n    Person(string n, int a) : name(n), age(a) {}\n    virtual void print() const {\n        cout << name << \" (age \" << age << \")\";\n    }\n    virtual ~Person() {}\n    string getName() const { return name; }\n};\n\nclass Student : public Person {\n    string id;\n    double gpa;\npublic:\n    Student(string n, int a, string i, double g)\n        : Person(n, a), id(i), gpa(g) {}\n    void print() const override {\n        Person::print();\n        cout << \" | ID: \" << id << \" GPA: \" << gpa << endl;\n    }\n    double getGPA() const { return gpa; }\n    void save(ofstream& f) const {\n        f << name << \",\" << age << \",\" << id << \",\" << gpa << \"\\n\";\n    }\n};\n\nclass StudentManager {\n    vector<shared_ptr<Student>> students;\npublic:\n    void add(shared_ptr<Student> s) { students.push_back(s); }\n\n    void printAll() const {\n        for (auto& s : students) s->print();\n    }\n\n    void sortByGPA() {\n        sort(students.begin(), students.end(),\n            [](const shared_ptr<Student>& a, const shared_ptr<Student>& b) {\n                return a->getGPA() > b->getGPA();\n            });\n    }\n\n    void saveToFile(const string& filename) const {\n        ofstream f(filename);\n        for (auto& s : students) s->save(f);\n    }\n};\n\nint main() {\n    StudentManager mgr;\n    mgr.add(make_shared<Student>(\"Alice\", 20, \"S001\", 3.9));\n    mgr.add(make_shared<Student>(\"Bob\",   21, \"S002\", 3.5));\n    mgr.add(make_shared<Student>(\"Carol\", 22, \"S003\", 3.7));\n\n    mgr.sortByGPA();\n    mgr.printAll();\n    mgr.saveToFile(\"students.csv\");\n}",
+      "quiz": [
+        {
+          "question": "למה StudentManager מחזיק vector<shared_ptr<Student>> ולא vector<Student>?",
+          "options": ["ביצועים", "כדי לאפשר polymorphism עתידי וניהול זיכרון אוטומטי", "זה חובה ב-STL", "כי vector לא יכול להחזיק objects"],
+          "correct": 1
+        },
+        {
+          "question": "אילו מושגים מהקורס מופיעים בדוגמה זו?",
+          "options": ["רק STL", "רק ירושה", "מחלקות, ירושה, virtual, STL, files, smart pointers, lambda", "רק smart pointers"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "הוסף ל-StudentManager פונקציה findByName(string) שמחזירה shared_ptr לסטודנט (או nullptr).",
+        "solution": "shared_ptr<Student> findByName(const string& n) {\n    auto it = find_if(students.begin(), students.end(),\n        [&n](const shared_ptr<Student>& s){ return s->getName() == n; });\n    return (it != students.end()) ? *it : nullptr;\n}"
+      }
+    }
+  ]
+}

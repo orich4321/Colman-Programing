@@ -1,0 +1,23 @@
+{
+  "title": "Reference Counting",
+  "description": "ניהול זיכרון חכם עם reference counting, shared_ptr",
+  "topics": [
+    {
+      "id": "12",
+      "title": "Reference Counting",
+      "explanation": "<strong>Reference counting</strong> עוקב אחרי כמה אובייקטים מצביעים לאותו משאב. כשהספירה מגיעה ל-0, המשאב משוחרר אוטומטית.<br><br>C++ מממש זאת ב-<strong>shared_ptr</strong> (ו-weak_ptr, unique_ptr).",
+      "code": "#include <memory>\n\nclass Resource {\npublic:\n    Resource() { cout << \"Acquired\" << endl; }\n    ~Resource() { cout << \"Released\" << endl; }\n    void use() { cout << \"Using\" << endl; }\n};\n\nint main() {\n    {\n        shared_ptr<Resource> p1 = make_shared<Resource>(); // count=1\n        {\n            shared_ptr<Resource> p2 = p1; // count=2\n            p2->use();\n        } // p2 destroyed, count=1\n        p1->use();\n    } // p1 destroyed, count=0 -> Released!\n\n    // unique_ptr — single ownership\n    unique_ptr<Resource> u = make_unique<Resource>();\n    unique_ptr<Resource> u2 = move(u); // transfer ownership\n}",
+      "quiz": [
+        {
+          "question": "מתי shared_ptr משחרר את המשאב?",
+          "options": ["כשהוא יוצא מ-scope", "כשהספירה מגיעה ל-0", "ידנית בלבד", "כשקוראים ל-delete"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "צור shared_ptr<int> עם ערך 42. צור עותק שני. הדפס use_count() בכל שלב.",
+        "solution": "#include <memory>\nshared_ptr<int> p1 = make_shared<int>(42);\ncout << p1.use_count(); // 1\n{\n    shared_ptr<int> p2 = p1;\n    cout << p1.use_count(); // 2\n}\ncout << p1.use_count(); // 1"
+      }
+    }
+  ]
+}

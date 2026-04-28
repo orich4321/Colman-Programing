@@ -1,0 +1,40 @@
+{
+  "title": "STL, Function Objects, Lambda Expressions",
+  "description": "STL containers עמוק יותר, lambdas, algorithms",
+  "topics": [
+    {
+      "id": "11.3",
+      "title": "Lambda Expressions",
+      "explanation": "<strong>Lambda</strong> היא פונקציה אנונימית שניתן להגדיר inline.<br>syntax: <code>[capture](params) -> return { body }</code><br><strong>Capture</strong>: <code>[=]</code> — העתק כל משתנה, <code>[&]</code> — reference, <code>[x]</code> — רק x.",
+      "code": "#include <vector>\n#include <algorithm>\n\nint main() {\n    vector<int> v = {1,2,3,4,5,6};\n\n    // Filter — keep only > threshold\n    int threshold = 3;\n    auto it = remove_if(v.begin(), v.end(),\n        [threshold](int x) { return x <= threshold; });\n    v.erase(it, v.end());\n    for(int x : v) cout << x << \" \"; // 4 5 6\n\n    // Sort descending\n    sort(v.begin(), v.end(), [](int a, int b){ return a > b; });\n\n    // for_each with capture by ref\n    int sum = 0;\n    for_each(v.begin(), v.end(), [&sum](int x){ sum += x; });\n    cout << sum;\n}",
+      "quiz": [
+        {
+          "question": "מה [&] ב-capture list?",
+          "options": ["לא ללכוד כלום", "ללכוד הכל by value", "ללכוד הכל by reference", "ללכוד רק &-variables"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "השתמש ב-lambda עם count_if לספור כמה מספרים בvector גדולים מ-10.",
+        "solution": "#include <algorithm>\nvector<int> v={5,12,3,18,7,11};\nint cnt = count_if(v.begin(), v.end(), [](int x){ return x > 10; });\ncout << cnt; // 3"
+      }
+    },
+    {
+      "id": "11.1",
+      "title": "STL Containers Summary",
+      "explanation": "סיכום containers עיקריים:<br><ul><li><code>vector</code> — מערך דינמי, O(1) random access</li><li><code>list</code> — linked list, O(1) insert/delete</li><li><code>map</code> — key-value, sorted by key, O(log n)</li><li><code>unordered_map</code> — hash map, O(1) average</li><li><code>set</code> — ערכים ייחודיים, sorted</li><li><code>queue</code> — FIFO</li><li><code>stack</code> — LIFO</li></ul>",
+      "code": "#include <map>\n#include <set>\n#include <queue>\n\nint main() {\n    // map\n    map<string,int> scores;\n    scores[\"Alice\"] = 95;\n    scores[\"Bob\"] = 87;\n    cout << scores[\"Alice\"]; // 95\n\n    // set — unique sorted values\n    set<int> unique = {3,1,4,1,5,9,2,6,5};\n    for(int x : unique) cout << x << \" \"; // 1 2 3 4 5 6 9\n\n    // queue\n    queue<string> q;\n    q.push(\"first\"); q.push(\"second\");\n    cout << q.front(); // first\n    q.pop();\n}",
+      "quiz": [
+        {
+          "question": "איזה container מתאים לאחסון זוגות key-value?",
+          "options": ["vector", "set", "map", "queue"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "כתוב תוכנית שסופרת את תדירות כל מילה בטקסט באמצעות map<string,int>.",
+        "solution": "#include <map>\n#include <sstream>\nmap<string,int> freq;\nstring text = \"hello world hello cpp world cpp cpp\";\nistringstream ss(text);\nstring word;\nwhile(ss >> word) freq[word]++;\nfor(auto& p : freq) cout << p.first << \": \" << p.second << \"\\n\";"
+      }
+    }
+  ]
+}
