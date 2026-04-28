@@ -1,0 +1,74 @@
+{
+  "title": "פולימורפיזם",
+  "description": "Virtual functions, dynamic binding, abstract classes, vtables, typing",
+  "topics": [
+    {
+      "id": "6.1",
+      "title": "Polymorphism",
+      "explanation": "<strong>פולימורפיזם</strong> = אותה קריאה מתנהגת אחרת בהתאם לטיפוס האמיתי של האובייקט. זה מאפשר לכתוב קוד גנרי שעובד על כל ה-derived classes.",
+      "code": "class Shape {\npublic:\n    virtual double area() = 0; // pure virtual\n    void print() { cout << \"Area: \" << area() << endl; }\n};\n\nclass Circle : public Shape {\n    double r;\npublic:\n    Circle(double r) : r(r) {}\n    double area() override { return 3.14159 * r * r; }\n};\n\nclass Rect : public Shape {\n    double w, h;\npublic:\n    Rect(double w, double h) : w(w), h(h) {}\n    double area() override { return w * h; }\n};\n\nint main() {\n    Shape* shapes[] = { new Circle(3), new Rect(4, 5) };\n    for (auto s : shapes) s->print(); // polymorphic!\n}",
+      "quiz": [
+        {
+          "question": "מה מאפשר dynamic binding?",
+          "options": ["static", "const", "virtual", "friend"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "הוסף Triangle עם base ו-height ל-Shape hierarchy. ממש area().",
+        "solution": "class Triangle : public Shape {\n    double base, height;\npublic:\n    Triangle(double b, double h) : base(b), height(h) {}\n    double area() override { return 0.5 * base * height; }\n};"
+      }
+    },
+    {
+      "id": "6.2",
+      "title": "Dynamic Binding עם virtual",
+      "explanation": "עם <code>virtual</code>, הפונקציה הנקראת נקבעת ב-<strong>runtime</strong> לפי הטיפוס האמיתי (dynamic binding). בלי virtual — static binding לפי טיפוס המצביע.",
+      "code": "class Animal {\npublic:\n    virtual void speak() { cout << \"...\"; } // virtual!\n    virtual ~Animal() {} // always virtual destructor in base!\n};\nclass Dog : public Animal {\npublic:\n    void speak() override { cout << \"Woof!\"; }\n};\nclass Cat : public Animal {\npublic:\n    void speak() override { cout << \"Meow!\"; }\n};\nint main() {\n    Animal* a = new Dog();\n    a->speak(); // Woof! (dynamic binding)\n    delete a;\n}",
+      "quiz": [
+        {
+          "question": "למה Base class צריכה virtual destructor?",
+          "options": ["ביצועים", "למנוע memory leak כשמוחקים Derived דרך Base*", "חובת סינטקס", "לא צריך"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "הוסף virtual destructor ל-Animal ובדוק שה-Dog destructor נקרא כשמוחקים Animal*.",
+        "solution": "class Animal { public: virtual ~Animal(){cout<<\"Animal dtor\";} };\nclass Dog:public Animal { public: ~Dog(){cout<<\"Dog dtor\";} };\nint main(){ Animal* a=new Dog(); delete a; } // Dog dtor, then Animal dtor"
+      }
+    },
+    {
+      "id": "6.5",
+      "title": "Abstract Classes",
+      "explanation": "מחלקה עם לפחות פונקציה וירטואלית טהורה (<code>= 0</code>) היא <strong>abstract</strong> — לא ניתן ליצור ממנה אובייקט. היא מגדירה interface שכל derived חייבים לממש.",
+      "code": "class IShape { // interface convention: prefix I\npublic:\n    virtual double area() const = 0;      // pure virtual\n    virtual double perimeter() const = 0; // pure virtual\n    virtual ~IShape() {}\n};\n\n// Can't do: IShape s; // ERROR!\n\nclass Square : public IShape {\n    double side;\npublic:\n    Square(double s) : side(s) {}\n    double area() const override { return side * side; }\n    double perimeter() const override { return 4 * side; }\n};",
+      "quiz": [
+        {
+          "question": "מה מגדיר abstract class?",
+          "options": ["שדה private", "ירושה", "לפחות פונקציה וירטואלית טהורה (=0)", "keyword abstract"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "צור interface IPrintable עם pure virtual print(). ממש אותו ב-Invoice.",
+        "solution": "class IPrintable { public: virtual void print() const = 0; virtual ~IPrintable(){} };\nclass Invoice : public IPrintable {\n    double amount;\npublic:\n    Invoice(double a): amount(a){}\n    void print() const override { cout << \"Invoice: $\" << amount; }\n};"
+      }
+    },
+    {
+      "id": "6.6",
+      "title": "Virtual Function Tables (vtable)",
+      "explanation": "כל מחלקה עם virtual functions מקבלת <strong>vtable</strong> — טבלת מצביעים לפונקציות. כל אובייקט מכיל <strong>vptr</strong> שמצביע לטבלה הנכונה. Dynamic binding = lookup בטבלה ב-runtime.",
+      "code": "// Conceptually, the compiler generates:\n// Animal vtable: [ &Animal::speak, &Animal::~Animal ]\n// Dog vtable:    [ &Dog::speak, &Dog::~Dog ]\n\n// When you call:\n// Animal* a = new Dog();\n// a->speak();\n// 1. Follow a->vptr to Dog's vtable\n// 2. Call Dog::speak\n\n// Each object has a hidden vptr field:\n// sizeof(Dog) > sizeof(Dog_without_virtual) by pointer size",
+      "quiz": [
+        {
+          "question": "מה זה vptr?",
+          "options": ["virtual pointer — מצביע ל-vtable של האובייקט", "שם לפרמטר וירטואלי", "pointer לפונקציה גלובלית", "מצביע ל-Base class"],
+          "correct": 0
+        }
+      ],
+      "exercise": {
+        "prompt": "הסבר: למה dynamic binding אטי יותר מ-static binding?",
+        "solution": "// כי dynamic binding דורש lookup בטבלה (vptr -> vtable -> function pointer)\n// בזמן ריצה, בעוד static binding קובע את הפונקציה בזמן קומפיילציה."
+      }
+    }
+  ]
+}

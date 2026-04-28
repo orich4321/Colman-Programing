@@ -1,0 +1,108 @@
+{
+  "title": "העמסת אופרטורים",
+  "description": "Operator overloading ו-move semantics",
+  "topics": [
+    {
+      "id": "4.1",
+      "title": "Operator Overloading — מבוא",
+      "explanation": "ב-C++ ניתן להגדיר מחדש את התנהגות האופרטורים (<code>+</code>, <code>==</code>, <code>&lt;&lt;</code> ועוד) עבור מחלקות. זה נקרא <strong>operator overloading</strong>. syntax: <code>returnType operator@(params)</code>",
+      "code": "class Vector2D {\npublic:\n    double x, y;\n    Vector2D(double x, double y) : x(x), y(y) {}\n\n    // Overload +\n    Vector2D operator+(const Vector2D& other) const {\n        return Vector2D(x + other.x, y + other.y);\n    }\n\n    // Overload ==\n    bool operator==(const Vector2D& other) const {\n        return x == other.x && y == other.y;\n    }\n};\n\nint main() {\n    Vector2D a(1, 2), b(3, 4);\n    Vector2D c = a + b; // calls operator+\n    cout << c.x << \" \" << c.y; // 4 6\n}",
+      "quiz": [
+        {
+          "question": "מה ה-keyword לoperator overloading?",
+          "options": ["overload", "define", "operator", "override"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "הוסף ל-Vector2D אופרטור - שמחסר שני וקטורים.",
+        "solution": "Vector2D operator-(const Vector2D& o) const {\n    return Vector2D(x - o.x, y - o.y);\n}"
+      }
+    },
+    {
+      "id": "4.2",
+      "title": "Overloading << (Stream Output)",
+      "explanation": "אופרטור <code>&lt;&lt;</code> מוגדר כ-friend function (לא method) כי הצד השמאלי הוא <code>ostream</code>, לא האובייקט שלנו.",
+      "code": "class Point {\npublic:\n    int x, y;\n    Point(int x, int y) : x(x), y(y) {}\n\n    friend ostream& operator<<(ostream& os, const Point& p) {\n        os << \"(\" << p.x << \", \" << p.y << \")\";\n        return os; // allows chaining: cout << p1 << p2\n    }\n};\n\nint main() {\n    Point p(3, 4);\n    cout << p << endl; // (3, 4)\n}",
+      "quiz": [
+        {
+          "question": "למה << overload מוגדר כ-friend ולא כ-member?",
+          "options": ["כי זה יותר מהיר", "כי הצד השמאלי הוא ostream ולא האובייקט", "כי member לא יכולים לקבל פרמטרים", "בגלל const"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "הוסף << לכיתת Rectangle (width, height) שמדפיסה Rectangle(w x h).",
+        "solution": "friend ostream& operator<<(ostream& os, const Rectangle& r) {\n    os << \"Rectangle(\" << r.width << \" x \" << r.height << \")\";\n    return os;\n}"
+      }
+    },
+    {
+      "id": "4.3",
+      "title": "Overloading = (Assignment Operator)",
+      "explanation": "אופרטור <code>=</code> מעתיק אובייקט. כשיש זיכרון דינמי, חייבים לממש deep copy ולטפל ב-self-assignment.",
+      "code": "class MyString {\n    char* data;\n    int len;\npublic:\n    MyString(const char* s) : len(strlen(s)) {\n        data = new char[len + 1];\n        strcpy(data, s);\n    }\n    MyString& operator=(const MyString& other) {\n        if (this == &other) return *this; // self-assignment check\n        delete[] data;                    // free old memory\n        len = other.len;\n        data = new char[len + 1];         // deep copy\n        strcpy(data, other.data);\n        return *this;\n    }\n    ~MyString() { delete[] data; }\n};",
+      "quiz": [
+        {
+          "question": "למה בודקים this == &other בתחילת operator=?",
+          "options": ["לבדוק גודל", "למנוע self-assignment שישחרר זיכרון שעדיין צריך", "לשפר ביצועים בלבד", "חובת קומפיילר"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "ממש operator= עבור MyArray (int* data, int size) עם deep copy.",
+        "solution": "MyArray& operator=(const MyArray& o) {\n    if (this == &o) return *this;\n    delete[] data;\n    size = o.size;\n    data = new int[size];\n    for(int i=0;i<size;i++) data[i]=o.data[i];\n    return *this;\n}"
+      }
+    },
+    {
+      "id": "4.4",
+      "title": "Overloading ++ / -- ו-[]",
+      "explanation": "<strong>Prefix ++</strong>: <code>T& operator++()</code><br><strong>Postfix ++</strong>: <code>T operator++(int)</code> — ה-int הוא dummy לסימון postfix.<br><strong>[]</strong>: <code>T& operator[](int i)</code>",
+      "code": "class Counter {\n    int val;\npublic:\n    Counter(int v=0): val(v) {}\n    Counter& operator++() { ++val; return *this; }  // prefix\n    Counter operator++(int) { Counter tmp=*this; ++val; return tmp; } // postfix\n    int get() const { return val; }\n};\n\nclass SafeArray {\n    int data[10];\npublic:\n    int& operator[](int i) {\n        if(i<0||i>=10) throw out_of_range(\"index\");\n        return data[i];\n    }\n};",
+      "quiz": [
+        {
+          "question": "מה ההבדל בין prefix ל-postfix ++?",
+          "options": ["אין הבדל", "postfix מקבל int dummy כפרמטר", "prefix מחזיר void", "postfix לא ניתן להעמסה"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "הוסף לCounter operator-- (prefix ו-postfix).",
+        "solution": "Counter& operator--() { --val; return *this; }\nCounter operator--(int) { Counter tmp=*this; --val; return tmp; }"
+      }
+    },
+    {
+      "id": "4.5",
+      "title": "Overloading () — Functor",
+      "explanation": "העמסת <code>()</code> הופכת אובייקט ל-<strong>functor</strong> (function object) — ניתן לקרוא לאובייקט כמו לפונקציה.",
+      "code": "class Adder {\n    int amount;\npublic:\n    Adder(int a) : amount(a) {}\n    int operator()(int x) const { return x + amount; }\n};\n\nint main() {\n    Adder add5(5);\n    cout << add5(3);  // 8\n    cout << add5(10); // 15\n}",
+      "quiz": [
+        {
+          "question": "מה נקרא אובייקט שניתן לקרוא לו כמו פונקציה?",
+          "options": ["lambda", "functor", "callback", "delegate"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "צור Multiplier שמקבל factor בconstructor ומחזיר x * factor כשקוראים לו.",
+        "solution": "class Multiplier {\n    int factor;\npublic:\n    Multiplier(int f) : factor(f) {}\n    int operator()(int x) const { return x * factor; }\n};\nint main() {\n    Multiplier triple(3);\n    cout << triple(4); // 12\n}"
+      }
+    },
+    {
+      "id": "4.6",
+      "title": "Move Semantics",
+      "explanation": "<strong>Move semantics</strong> מאפשר להעביר בעלות על משאבים (זיכרון) במקום להעתיק — הרבה יותר יעיל.<br><ul><li><strong>Rvalue reference</strong>: <code>T&&</code></li><li><strong>Move constructor</strong>: גונב את המשאבים ומשאיר את המקור ריק</li><li><strong>std::move</strong>: מאלץ move semantics</li></ul>",
+      "code": "class Buffer {\n    int* data;\n    int size;\npublic:\n    Buffer(int n) : size(n), data(new int[n]) {}\n\n    // Move constructor\n    Buffer(Buffer&& other) : size(other.size), data(other.data) {\n        other.data = nullptr; // leave source empty\n        other.size = 0;\n    }\n\n    // Move assignment\n    Buffer& operator=(Buffer&& other) {\n        if(this != &other) {\n            delete[] data;\n            data = other.data;\n            size = other.size;\n            other.data = nullptr;\n            other.size = 0;\n        }\n        return *this;\n    }\n    ~Buffer() { delete[] data; }\n};\n\nint main() {\n    Buffer a(100);\n    Buffer b = std::move(a); // move, not copy\n}",
+      "quiz": [
+        {
+          "question": "מה ה-syntax של rvalue reference?",
+          "options": ["T*", "T&", "T&&", "T[]"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "הסבר במשפט אחד: למה move constructor משאיר את other.data = nullptr?",
+        "solution": "// כדי שה-destructor של other לא ישחרר זיכרון שכבר הועבר לאובייקט החדש\n// (מניעת double-free)"
+      }
+    }
+  ]
+}

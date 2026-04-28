@@ -1,0 +1,91 @@
+{
+  "title": "ירושה",
+  "description": "מושגי ירושה, constructors בירושה, Stack example, assignment operator",
+  "topics": [
+    {
+      "id": "5.1",
+      "title": "Inheritance — מבוא",
+      "explanation": "<strong>ירושה</strong> מאפשרת למחלקה (derived) לרשת שדות ופונקציות ממחלקה אחרת (base). syntax: <code>class Derived : public Base</code>",
+      "code": "class Animal {\npublic:\n    string name;\n    Animal(string n) : name(n) {}\n    void breathe() { cout << name << \" breathes\" << endl; }\n};\n\nclass Dog : public Animal {\npublic:\n    string breed;\n    Dog(string n, string b) : Animal(n), breed(b) {}\n    void bark() { cout << name << \" barks!\" << endl; }\n};\n\nint main() {\n    Dog d(\"Rex\", \"Labrador\");\n    d.breathe(); // inherited\n    d.bark();    // own method\n}",
+      "quiz": [
+        {
+          "question": "מה ה-syntax לירושה פומבית?",
+          "options": ["class D extends B", "class D : public B", "class D inherits B", "class D(B)"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "צור Vehicle עם שדה speed. הורש ממנו Car עם שדה brand ופונקציה describe().",
+        "solution": "class Vehicle {\npublic:\n    int speed;\n    Vehicle(int s) : speed(s) {}\n};\nclass Car : public Vehicle {\npublic:\n    string brand;\n    Car(string b, int s) : Vehicle(s), brand(b) {}\n    void describe() { cout << brand << \" at \" << speed << \"km/h\"; }\n};"
+      }
+    },
+    {
+      "id": "5.2",
+      "title": "Inheritance vs Composition",
+      "explanation": "<strong>Inheritance</strong> (is-a): Dog is-a Animal.<br><strong>Composition</strong> (has-a): Car has-a Engine.<br><br>כלל אצבע: עדיף composition על ירושה כשאין קשר is-a ברור.",
+      "code": "// Inheritance (is-a)\nclass Shape {};\nclass Circle : public Shape {}; // Circle IS-A Shape\n\n// Composition (has-a)\nclass Engine {\npublic:\n    void start() { cout << \"Vroom!\"; }\n};\n\nclass Car {\n    Engine engine; // Car HAS-A Engine\npublic:\n    void start() { engine.start(); }\n};",
+      "quiz": [
+        {
+          "question": "Car has Engine — זה דוגמה של?",
+          "options": ["Inheritance", "Polymorphism", "Composition", "Encapsulation"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "כתוב Person עם Address (composition). Person יכיל Address כשדה.",
+        "solution": "class Address { public: string city, street; };\nclass Person {\npublic:\n    string name;\n    Address addr;\n    Person(string n, string city) : name(n) { addr.city = city; }\n};"
+      }
+    },
+    {
+      "id": "5.3",
+      "title": "Inheritance Concepts — Overriding",
+      "explanation": "Derived class יכולה <strong>לדרוס (override)</strong> פונקציות של Base. בלי <code>virtual</code>, זה <strong>hiding</strong> — הגרסה הנקראת נקבעת לפי טיפוס המשתנה (static binding).",
+      "code": "class Base {\npublic:\n    void show() { cout << \"Base\"; }\n};\n\nclass Derived : public Base {\npublic:\n    void show() { cout << \"Derived\"; } // hides Base::show\n};\n\nint main() {\n    Derived d;\n    d.show();     // Derived\n    Base* p = &d;\n    p->show();    // Base! (static binding without virtual)\n}",
+      "quiz": [
+        {
+          "question": "ללא virtual, מה קובע איזה show() ייקרא דרך Base*?",
+          "options": ["טיפוס האובייקט בפועל", "טיפוס המצביע", "שם הפונקציה", "סדר ההגדרה"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "צור Base עם greet() שמדפיסה 'Hello from Base'. צור Derived שדורסת ל-'Hello from Derived'. קרא דרך Base* וראה מה קורה.",
+        "solution": "class Base { public: void greet(){cout<<\"Base\";} };\nclass Derived:public Base { public: void greet(){cout<<\"Derived\";} };\nint main() {\n    Derived d;\n    Base* p=&d;\n    p->greet(); // Base (static binding!)\n}"
+      }
+    },
+    {
+      "id": "5.4",
+      "title": "Constructors & Inheritance",
+      "explanation": "כשנוצר Derived, ה-constructor של Base נקרא <strong>ראשון</strong>. חייבים להעביר ארגומנטים ל-Base constructor דרך initialization list.",
+      "code": "class Person {\nstring name; int age;\npublic:\n    Person(string n, int a) : name(n), age(a) {\n        cout << \"Person ctor\" << endl;\n    }\n    void print() { cout << name << \" (\" << age << \")\"; }\n};\n\nclass Student : public Person {\nstring id;\npublic:\n    Student(string n, int a, string i)\n        : Person(n, a), id(i) { // call Base ctor!\n        cout << \"Student ctor\" << endl;\n    }\n};\n// Output when creating Student: Person ctor, then Student ctor",
+      "quiz": [
+        {
+          "question": "באיזה סדר נקראים constructors בירושה?",
+          "options": ["Derived ואז Base", "Base ואז Derived", "בסדר אקראי", "רק Derived"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "צור Employee : public Person עם שדה salary. ממש constructor שמקבל name, age, salary.",
+        "solution": "class Employee : public Person {\n    double salary;\npublic:\n    Employee(string n, int a, double s) : Person(n,a), salary(s) {}\n    void printSalary() { cout << salary; }\n};"
+      }
+    },
+    {
+      "id": "5.6",
+      "title": "Assignment Operator & Inheritance",
+      "explanation": "כשממשים operator= ב-Derived, חייבים לקרוא גם ל-operator= של Base.",
+      "code": "class Base {\npublic:\n    int x;\n    Base& operator=(const Base& o) { x = o.x; return *this; }\n};\n\nclass Derived : public Base {\npublic:\n    int y;\n    Derived& operator=(const Derived& o) {\n        Base::operator=(o); // call Base assignment!\n        y = o.y;\n        return *this;\n    }\n};",
+      "quiz": [
+        {
+          "question": "למה קוראים ל-Base::operator= בתוך Derived::operator=?",
+          "options": ["כדי להעתיק את שדות ה-Base", "זה לא נחוץ", "כי ה-compiler דורש", "רק כשיש זיכרון דינמי"],
+          "correct": 0
+        }
+      ],
+      "exercise": {
+        "prompt": "ממש operator= עבור Student : public Person, שכולל קריאה ל-Person::operator=.",
+        "solution": "Student& operator=(const Student& o) {\n    Person::operator=(o);\n    id = o.id;\n    return *this;\n}"
+      }
+    }
+  ]
+}
