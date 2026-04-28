@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>C++ OOP — לוח בקרה</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <span class="logo">⚡ C++ OOP — Colman</span>
+    <a href="index.html">דשבורד</a>
+  </nav>
+
+  <div class="container">
+    <div class="flex align-center justify-between mb-16">
+      <div>
+        <h1>לוח בקרה</h1>
+        <p class="text-muted">13 שבועות · <span id="total-topics">0</span> נושאים</p>
+      </div>
+      <button class="btn btn-primary" id="btn-continue">המשך מאיפה עצרתי ←</button>
+    </div>
+
+    <div class="section-block mb-16">
+      <div class="flex align-center justify-between">
+        <span class="section-label">התקדמות כללית</span>
+        <span id="overall-pct" style="color:#4ec9b0;font-weight:bold;">0%</span>
+      </div>
+      <div class="progress-wrap mt-16">
+        <div class="progress-fill" id="overall-bar" style="width:0%"></div>
+      </div>
+    </div>
+
+    <div class="weeks-grid" id="weeks-grid"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
