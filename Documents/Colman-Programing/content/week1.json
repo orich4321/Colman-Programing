@@ -1,0 +1,106 @@
+{
+  "title": "מבוא לתכנות מונחה עצמים ו-C++",
+  "description": "עקרונות OOP, תחביר בסיסי של C++, העברת פרמטרים וה-this pointer",
+  "topics": [
+    {
+      "id": "1.1",
+      "title": "Motivation for OOP",
+      "explanation": "תכנות מונחה עצמים (OOP) הוא פרדיגמת תכנות שמארגנת קוד סביב <strong>אובייקטים</strong> — יחידות שמשלבות נתונים (fields) והתנהגות (methods).<br><br>יתרונות מרכזיים: <ul><li><strong>Encapsulation</strong> — הסתרת פרטי מימוש</li><li><strong>Inheritance</strong> — שימוש חוזר בקוד</li><li><strong>Polymorphism</strong> — גמישות בזמן ריצה</li></ul>",
+      "code": "// Without OOP\nchar student_name[50];\nint student_grade;\n\n// With OOP\nclass Student {\npublic:\n    string name;\n    int grade;\n    void print() { cout << name << \": \" << grade << endl; }\n};",
+      "quiz": [
+        {
+          "question": "מה זה Encapsulation?",
+          "options": ["ירושה בין מחלקות", "הסתרת פרטי מימוש", "קריאה לפונקציות וירטואליות", "יצירת אובייקטים"],
+          "correct": 1
+        },
+        {
+          "question": "מה ה-keyword ליצירת מחלקה ב-C++?",
+          "options": ["object", "struct", "class", "type"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "צור מחלקה בשם Car עם שדות: make (string), year (int) ופונקציה print() שמדפיסה את הפרטים.",
+        "solution": "#include <iostream>\n#include <string>\nusing namespace std;\n\nclass Car {\npublic:\n    string make;\n    int year;\n    void print() {\n        cout << make << \" (\" << year << \")\" << endl;\n    }\n};\n\nint main() {\n    Car c;\n    c.make = \"Toyota\";\n    c.year = 2020;\n    c.print(); // Toyota (2020)\n}"
+      }
+    },
+    {
+      "id": "1.2",
+      "title": "Syntax — מחלקות בסיסיות",
+      "explanation": "מחלקה ב-C++ מוגדרת עם <code>class</code>. חברי המחלקה מחולקים ל-<strong>access specifiers</strong>:<br><ul><li><strong>public</strong> — נגיש מכל מקום</li><li><strong>private</strong> — נגיש רק מתוך המחלקה (ברירת מחדל)</li><li><strong>protected</strong> — נגיש למחלקות יורשות</li></ul><br>הגדרת מחלקה מסתיימת ב-<code>;</code>.",
+      "code": "class Rectangle {\nprivate:\n    double width, height; // only accessible inside\n\npublic:\n    void setSize(double w, double h) {\n        width = w;\n        height = h;\n    }\n    double area() {\n        return width * height;\n    }\n};\n\nint main() {\n    Rectangle r;\n    r.setSize(4.0, 3.0);\n    cout << r.area(); // 12\n}",
+      "quiz": [
+        {
+          "question": "מה ברירת המחדל של access specifier במחלקה (class)?",
+          "options": ["public", "protected", "private", "friend"],
+          "correct": 2
+        },
+        {
+          "question": "האם אפשר לגשת לשדה private מחוץ למחלקה?",
+          "options": ["כן תמיד", "לא", "רק דרך friend", "רק בירושה"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "הוסף לכיתת Rectangle פונקציה perimeter() שמחזירה את ההיקף.",
+        "solution": "double perimeter() {\n    return 2 * (width + height);\n}"
+      }
+    },
+    {
+      "id": "1.3.1",
+      "title": "Parameter Passing — By Value",
+      "explanation": "כשמעבירים פרמטר <strong>by value</strong>, נוצרת <strong>עותק</strong> של המשתנה. שינויים לפרמטר בתוך הפונקציה לא משפיעים על המקור.",
+      "code": "void doubleIt(int x) {\n    x = x * 2; // only affects the local copy\n}\n\nint main() {\n    int n = 5;\n    doubleIt(n);\n    cout << n; // still 5!\n}",
+      "quiz": [
+        {
+          "question": "מה יודפס: void f(int x){x=99;} int main(){int a=1;f(a);cout<<a;}",
+          "options": ["99", "1", "שגיאת קומפיילציה", "0"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "כתוב פונקציה addTen(int x) שמחזירה x+10. קרא לה עם n=5 ובדוק ש-n נשאר 5.",
+        "solution": "int addTen(int x) { return x + 10; }\nint main() {\n    int n = 5;\n    int result = addTen(n);\n    cout << n;      // 5\n    cout << result; // 15\n}"
+      }
+    },
+    {
+      "id": "1.3.2",
+      "title": "Parameter Passing — By Reference",
+      "explanation": "כשמעבירים <strong>by reference</strong> (עם <code>&</code>), הפונקציה מקבלת גישה ישירה למשתנה המקורי. שינויים <strong>כן</strong> משפיעים על המקור.",
+      "code": "void doubleIt(int& x) { // & = reference\n    x = x * 2;\n}\n\nvoid swap(int& a, int& b) {\n    int temp = a;\n    a = b;\n    b = temp;\n}\n\nint main() {\n    int n = 5;\n    doubleIt(n);\n    cout << n; // 10\n\n    int x=1, y=2;\n    swap(x, y);\n    cout << x << \" \" << y; // 2 1\n}",
+      "quiz": [
+        {
+          "question": "מה ה-syntax להעברת פרמטר by reference?",
+          "options": ["int *x", "int &x", "int x[]", "ref int x"],
+          "correct": 1
+        },
+        {
+          "question": "void f(int& x){x=99;} int main(){int a=1;f(a);} — מה ערך a אחרי הקריאה?",
+          "options": ["1", "99", "0", "undefined"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "כתוב פונקציה triple(int& x) שמכפילה את x ב-3 in-place.",
+        "solution": "void triple(int& x) { x *= 3; }\nint main() {\n    int n = 4;\n    triple(n);\n    cout << n; // 12\n}"
+      }
+    },
+    {
+      "id": "1.4",
+      "title": "The this Pointer",
+      "explanation": "בתוך method של מחלקה, <code>this</code> הוא מצביע למופע הנוכחי (האובייקט עצמו). שימושי כשיש clash בין שם שדה לשם פרמטר.",
+      "code": "class Circle {\nprivate:\n    double radius;\npublic:\n    void setRadius(double radius) {\n        this->radius = radius; // this->radius = field, radius = param\n    }\n    Circle& setR(double r) {\n        this->radius = r;\n        return *this; // method chaining!\n    }\n    double area() { return 3.14159 * radius * radius; }\n};\n\nint main() {\n    Circle c;\n    c.setRadius(5.0);\n    cout << c.area();\n}",
+      "quiz": [
+        {
+          "question": "מה זה this?",
+          "options": ["שם המחלקה", "מצביע לאובייקט הנוכחי", "ה-constructor", "פונקציה גלובלית"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "כתוב מחלקה Counter עם שדה count. הוסף פונקציה increment() שמשתמשת ב-this כדי להגדיל את count.",
+        "solution": "class Counter {\npublic:\n    int count = 0;\n    void increment() { this->count++; }\n    int get() { return this->count; }\n};\nint main() {\n    Counter c;\n    c.increment();\n    c.increment();\n    cout << c.get(); // 2\n}"
+      }
+    }
+  ]
+}

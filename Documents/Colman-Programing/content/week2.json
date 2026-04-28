@@ -1,0 +1,67 @@
+{
+  "title": "בנאים והרסנים",
+  "description": "Constructors, initialization list, copy constructor ו-destructor",
+  "topics": [
+    {
+      "id": "2.1",
+      "title": "Constructors",
+      "explanation": "<strong>Constructor</strong> הוא פונקציה מיוחדת שנקראת אוטומטית כשנוצר אובייקט. שמו זהה לשם המחלקה, אין לו return type.<br><br>סוגים: default (ללא פרמטרים), parameterized (עם פרמטרים), ניתן להגדיר כמה constructors (overloading).",
+      "code": "class Student {\nprivate:\n    string name;\n    int grade;\npublic:\n    // Default constructor\n    Student() : name(\"Unknown\"), grade(0) {}\n\n    // Parameterized constructor\n    Student(string n, int g) : name(n), grade(g) {}\n\n    void print() { cout << name << \": \" << grade << endl; }\n};\n\nint main() {\n    Student s1;               // default\n    Student s2(\"Alice\", 90); // parameterized\n    s2.print(); // Alice: 90\n}",
+      "quiz": [
+        {
+          "question": "מה ה-return type של constructor?",
+          "options": ["void", "int", "bool", "אין return type"],
+          "correct": 3
+        },
+        {
+          "question": "מתי נקרא ה-constructor?",
+          "options": ["כשמוחקים אובייקט", "כשיוצרים אובייקט", "ידנית בלבד", "כשקוראים לפונקציה"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "צור מחלקה Point עם שדות x, y. הוסף constructor שמקבל שני doubles ומאתחל אותם.",
+        "solution": "class Point {\npublic:\n    double x, y;\n    Point(double x, double y) : x(x), y(y) {}\n    void print() { cout << \"(\" << x << \", \" << y << \")\"; }\n};\nint main() {\n    Point p(3.0, 4.0);\n    p.print(); // (3, 4)\n}"
+      }
+    },
+    {
+      "id": "2.2",
+      "title": "Initialization List",
+      "explanation": "ה-<strong>initialization list</strong> מאתחל שדות לפני כניסה לגוף ה-constructor. הוא הכרחי עבור: <code>const</code> fields, references, ואובייקטים ללא default constructor.<br><br>syntax: <code>Constructor() : field1(val1), field2(val2) { }</code>",
+      "code": "class Engine {\npublic:\n    const int cylinders; // must use init list!\n    string brand;\n\n    Engine(int c, string b) : cylinders(c), brand(b) {\n        // cylinders = c; // ERROR — can't assign to const here\n    }\n};\n\nclass Car {\n    Engine engine; // Engine has no default constructor\n    int year;\npublic:\n    Car(int c, string b, int y) : engine(c, b), year(y) {}\n};",
+      "quiz": [
+        {
+          "question": "מה חובה לאתחל דרך initialization list?",
+          "options": ["כל השדות", "שדות const בלבד", "שדות const + references + אובייקטים ללא default ctor", "שדות private בלבד"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "הוסף ל-Engine שדה const string serial. אתחל אותו דרך initialization list.",
+        "solution": "class Engine {\npublic:\n    const int cylinders;\n    const string serial;\n    Engine(int c, string s) : cylinders(c), serial(s) {}\n};"
+      }
+    },
+    {
+      "id": "2.3",
+      "title": "Copy Constructor ו-Destructor",
+      "explanation": "<strong>Copy Constructor</strong> נקרא כשמעתיקים אובייקט. חתימה: <code>ClassName(const ClassName& other)</code>.<br><br><strong>Destructor</strong> נקרא כשאובייקט נהרס (יוצא מscope או delete). שמו <code>~ClassName()</code>, אין פרמטרים, אין return type. חשוב לשחרור זיכרון דינמי.",
+      "code": "class MyArray {\n    int* data;\n    int size;\npublic:\n    MyArray(int n) : size(n) {\n        data = new int[n]; // allocate\n    }\n\n    // Copy Constructor — deep copy!\n    MyArray(const MyArray& other) : size(other.size) {\n        data = new int[size];\n        for (int i = 0; i < size; i++)\n            data[i] = other.data[i];\n    }\n\n    // Destructor\n    ~MyArray() {\n        delete[] data; // free memory\n    }\n};",
+      "quiz": [
+        {
+          "question": "מה חתימת ה-copy constructor?",
+          "options": ["ClassName(ClassName other)", "ClassName(const ClassName& other)", "ClassName& copy()", "void copy(ClassName other)"],
+          "correct": 1
+        },
+        {
+          "question": "מתי נקרא ה-destructor?",
+          "options": ["כשיוצרים אובייקט", "כשמעתיקים אובייקט", "כשהאובייקט נהרס/יוצא מ-scope", "ידנית בלבד"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "צור מחלקה Buffer עם char* data. ממש constructor, copy constructor ו-destructor.",
+        "solution": "class Buffer {\n    char* data;\n    int size;\npublic:\n    Buffer(int n) : size(n) { data = new char[n]; }\n    Buffer(const Buffer& o) : size(o.size) {\n        data = new char[size];\n        for(int i=0;i<size;i++) data[i]=o.data[i];\n    }\n    ~Buffer() { delete[] data; }\n};"
+      }
+    }
+  ]
+}

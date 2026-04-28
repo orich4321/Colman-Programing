@@ -1,0 +1,91 @@
+{
+  "title": "נושאים נוספים ב-C++",
+  "description": "Error handling, auto-casting, const, static variables, friend",
+  "topics": [
+    {
+      "id": "3.1",
+      "title": "Error Handling — Exceptions",
+      "explanation": "C++ משתמש ב-<strong>exceptions</strong> לטיפול בשגיאות. <code>throw</code> זורק exception, <code>try/catch</code> תופס אותו.",
+      "code": "double divide(double a, double b) {\n    if (b == 0)\n        throw runtime_error(\"Division by zero!\");\n    return a / b;\n}\n\nint main() {\n    try {\n        cout << divide(10, 2);  // 5\n        cout << divide(10, 0);  // throws!\n    } catch (const runtime_error& e) {\n        cout << \"Error: \" << e.what();\n    }\n}",
+      "quiz": [
+        {
+          "question": "איזה keyword זורק exception?",
+          "options": ["catch", "error", "throw", "raise"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "כתוב פונקציה sqrt_safe שמקבלת double, זורקת exception אם הערך שלילי, ומחזירה את השורש.",
+        "solution": "#include <cmath>\ndouble sqrt_safe(double x) {\n    if (x < 0) throw runtime_error(\"Negative input\");\n    return sqrt(x);\n}"
+      }
+    },
+    {
+      "id": "3.2",
+      "title": "Object Auto-Casting (Implicit Conversion)",
+      "explanation": "C++ יכול להמיר אוטומטית טיפוסים כשיש constructor מתאים עם פרמטר אחד. ניתן למנוע המרה אוטומטית עם <code>explicit</code>.",
+      "code": "class Celsius {\npublic:\n    double value;\n    Celsius(double v) : value(v) {} // implicit conversion enabled\n};\n\nvoid printTemp(Celsius t) {\n    cout << t.value << \"°C\" << endl;\n}\n\nint main() {\n    printTemp(36.6);   // double auto-converts to Celsius\n    printTemp(Celsius(100.0)); // explicit also works\n}\n\n// With explicit:\nclass Safe {\npublic:\n    explicit Safe(int x) {}\n};\n// Safe s = 5; // ERROR with explicit",
+      "quiz": [
+        {
+          "question": "מה ה-keyword שמונע implicit conversion?",
+          "options": ["private", "const", "explicit", "static"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "צור מחלקה Meter עם double value. הוסף constructor שמאפשר המרה אוטומטית מ-double.",
+        "solution": "class Meter {\npublic:\n    double value;\n    Meter(double v) : value(v) {}\n};\nvoid print(Meter m) { cout << m.value << \"m\"; }\nint main() { print(5.0); } // auto-converts"
+      }
+    },
+    {
+      "id": "3.3",
+      "title": "Const",
+      "explanation": "<code>const</code> מונע שינוי. שימושים: <ul><li><strong>const variable</strong> — ערך קבוע</li><li><strong>const parameter</strong> — הפונקציה לא תשנה את הפרמטר</li><li><strong>const method</strong> — ה-method לא משנה את האובייקט (suffix <code>const</code>)</li></ul>",
+      "code": "class Circle {\n    double radius;\npublic:\n    Circle(double r) : radius(r) {}\n    double getRadius() const { return radius; } // const method\n    double area() const { return 3.14159 * radius * radius; }\n    // void bad() const { radius = 0; } // ERROR!\n};\n\nvoid printArea(const Circle& c) { // const reference — no copy, no modify\n    cout << c.area();\n}",
+      "quiz": [
+        {
+          "question": "מה מאפשר לקרוא ל-method על אובייקט const?",
+          "options": ["ה-method מוגדר כ-public", "ה-method מוגדר כ-const", "ה-method מוגדר כ-static", "לא ניתן"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "הוסף ל-Rectangle (width, height) פונקציה const area() שמחזירה שטח.",
+        "solution": "class Rectangle {\n    double width, height;\npublic:\n    Rectangle(double w, double h) : width(w), height(h) {}\n    double area() const { return width * height; }\n};"
+      }
+    },
+    {
+      "id": "3.4",
+      "title": "Static Variables",
+      "explanation": "<strong>static field</strong> — שייך למחלקה, לא לאובייקט ספציפי. כל המופעים חולקים אותו.<br><strong>static method</strong> — ניתן לקרוא לו ללא אובייקט, אין גישה ל-this.",
+      "code": "class Counter {\nstatic int count; // shared across all instances\npublic:\n    Counter() { count++; }\n    ~Counter() { count--; }\n    static int getCount() { return count; } // no 'this'\n};\n\nint Counter::count = 0; // must initialize outside!\n\nint main() {\n    Counter a, b;\n    cout << Counter::getCount(); // 2\n    {\n        Counter c;\n        cout << Counter::getCount(); // 3\n    } // c destroyed here\n    cout << Counter::getCount(); // 2\n}",
+      "quiz": [
+        {
+          "question": "איפה מאתחלים static field של מחלקה?",
+          "options": ["בתוך ה-constructor", "בתוך המחלקה", "מחוץ למחלקה בקובץ ה-.cpp", "לא צריך אתחול"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "הוסף ל-Student שדה static שסופר את מספר הסטודנטים שנוצרו.",
+        "solution": "class Student {\nstatic int total;\npublic:\n    Student() { total++; }\n    static int getTotal() { return total; }\n};\nint Student::total = 0;"
+      }
+    },
+    {
+      "id": "3.5",
+      "title": "Friend",
+      "explanation": "הכרזת <code>friend</code> מאפשרת לפונקציה או מחלקה חיצונית גישה לחברים private/protected. <strong>Friend לא מוריש ואינו סימטרי.</strong>",
+      "code": "class BankAccount {\n    double balance; // private\n    friend void audit(const BankAccount& acc); // grant access\npublic:\n    BankAccount(double b) : balance(b) {}\n};\n\nvoid audit(const BankAccount& acc) {\n    cout << \"Balance: \" << acc.balance; // can access private!\n}\n\nint main() {\n    BankAccount acct(1000.0);\n    audit(acct); // Balance: 1000\n}",
+      "quiz": [
+        {
+          "question": "האם friend function היא member של המחלקה?",
+          "options": ["כן", "לא", "תלוי בהגדרה", "רק אם מוגדרת בתוך המחלקה"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "צור מחלקה Secret עם שדה private string data. הוסף friend function reveal() שמדפיסה אותו.",
+        "solution": "class Secret {\n    string data;\n    friend void reveal(const Secret& s);\npublic:\n    Secret(string d) : data(d) {}\n};\nvoid reveal(const Secret& s) { cout << s.data; }\nint main() { Secret s(\"hello\"); reveal(s); }"
+      }
+    }
+  ]
+}
