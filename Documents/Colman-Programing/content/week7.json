@@ -1,0 +1,57 @@
+{
+  "title": "ירושה מרובה",
+  "description": "Multiple inheritance, common ancestor, diamond of death, virtual inheritance",
+  "topics": [
+    {
+      "id": "7.1",
+      "title": "Permissions and Inheritance",
+      "explanation": "Access specifiers בירושה קובעים מה ה-Derived חושף:<br><ul><li><code>public</code>: public→public, protected→protected</li><li><code>protected</code>: public→protected, protected→protected</li><li><code>private</code>: הכל הופך private</li></ul>",
+      "code": "class Base {\npublic:    int pub = 1;\nprotected: int pro = 2;\nprivate:   int pri = 3;\n};\n\nclass D_public    : public    Base {}; // pub=public,  pro=protected\nclass D_protected : protected Base {}; // pub=protected, pro=protected\nclass D_private   : private   Base {}; // pub=private, pro=private\n\nint main() {\n    D_public d;\n    cout << d.pub; // OK\n    // cout << d.pro; // ERROR — protected\n}",
+      "quiz": [
+        {
+          "question": "בירושה protected, מה קורה לחברים public של Base?",
+          "options": ["נשארים public", "הופכים protected", "הופכים private", "נמחקים"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "ממש D_private : private Base. האם ניתן לגשת ל-pub מחוץ ל-D_private?",
+        "solution": "class D_private : private Base {};\nint main() {\n    D_private d;\n    // cout << d.pub; // ERROR! pub is now private in D_private\n}"
+      }
+    },
+    {
+      "id": "7.2",
+      "title": "Multiple Inheritance",
+      "explanation": "C++ מאפשר לכיתה לרשת ממספר base classes. syntax: <code>class C : public A, public B</code>",
+      "code": "class Flyable {\npublic:\n    void fly() { cout << \"Flying!\"; }\n};\n\nclass Swimmable {\npublic:\n    void swim() { cout << \"Swimming!\"; }\n};\n\nclass Duck : public Flyable, public Swimmable {\npublic:\n    void quack() { cout << \"Quack!\"; }\n};\n\nint main() {\n    Duck d;\n    d.fly();   // from Flyable\n    d.swim();  // from Swimmable\n    d.quack(); // own method\n}",
+      "quiz": [
+        {
+          "question": "מה ה-syntax לירושה מרובה?",
+          "options": ["class C extends A, B", "class C : A, B", "class C : public A, public B", "class C(A, B)"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "צור Amphibian שיורש מ-Flyable ו-Swimmable, ומוסיף walk().",
+        "solution": "class Amphibian : public Flyable, public Swimmable {\npublic:\n    void walk() { cout << \"Walking!\"; }\n};"
+      }
+    },
+    {
+      "id": "7.4",
+      "title": "The Diamond of Death",
+      "explanation": "כששתי base classes יורשות מאותה grandparent, ויש Derived שיורש משתיהן — נוצרת <strong>בעיית ה-diamond</strong>: שני עותקים של grandparent.<br>פתרון: <strong>virtual inheritance</strong>.",
+      "code": "class A { public: int x = 0; };\n\nclass B : virtual public A {}; // virtual!\nclass C : virtual public A {}; // virtual!\n\nclass D : public B, public C {\npublic:\n    void set(int v) { x = v; } // only ONE x now!\n};\n\nint main() {\n    D d;\n    d.x = 42; // no ambiguity with virtual inheritance\n    cout << d.x;\n}",
+      "quiz": [
+        {
+          "question": "מה פותר את בעיית ה-diamond?",
+          "options": ["multiple inheritance", "virtual inheritance", "abstract class", "friend"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "בנה את ה-diamond: Animal → (FlyingAnimal, SwimmingAnimal) → Duck. השתמש ב-virtual inheritance.",
+        "solution": "class Animal { public: string name=\"animal\"; };\nclass FlyingAnimal : virtual public Animal {};\nclass SwimmingAnimal : virtual public Animal {};\nclass Duck : public FlyingAnimal, public SwimmingAnimal {\npublic:\n    void describe() { cout << name; } // one name!\n};"
+      }
+    }
+  ]
+}

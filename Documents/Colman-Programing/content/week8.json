@@ -1,0 +1,57 @@
+{
+  "title": "קבצים",
+  "description": "קריאה וכתיבה לקבצים, binary files, שמירה וטעינה של אובייקטים",
+  "topics": [
+    {
+      "id": "8.2",
+      "title": "Writing & Reading Files",
+      "explanation": "<code>ofstream</code> — כתיבה לקובץ.<br><code>ifstream</code> — קריאה מקובץ.<br><code>fstream</code> — שניהם.",
+      "code": "#include <fstream>\n#include <string>\nusing namespace std;\n\nint main() {\n    // Write\n    ofstream out(\"data.txt\");\n    out << \"Hello\" << endl;\n    out << 42 << endl;\n    out.close();\n\n    // Read\n    ifstream in(\"data.txt\");\n    string line;\n    while (getline(in, line)) {\n        cout << line << endl;\n    }\n    in.close();\n}",
+      "quiz": [
+        {
+          "question": "איזה class משמש לכתיבה לקובץ?",
+          "options": ["ifstream", "ofstream", "fstream", "filestream"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "כתוב תוכנית שכותבת 5 מספרים לקובץ numbers.txt, ואז קוראת ומדפיסה אותם.",
+        "solution": "#include <fstream>\nint main() {\n    ofstream out(\"numbers.txt\");\n    for(int i=1;i<=5;i++) out << i << \"\\n\";\n    out.close();\n    ifstream in(\"numbers.txt\");\n    int n;\n    while(in >> n) cout << n << \" \";\n}"
+      }
+    },
+    {
+      "id": "8.3",
+      "title": "Opening Files — Modes",
+      "explanation": "ניתן לפתוח קובץ במצבים שונים:<br><ul><li><code>ios::in</code> — קריאה</li><li><code>ios::out</code> — כתיבה (מוחק תוכן קיים)</li><li><code>ios::app</code> — הוספה לסוף</li><li><code>ios::binary</code> — מצב בינארי</li></ul>",
+      "code": "// Append mode — doesn't overwrite\nofstream log(\"log.txt\", ios::app);\nlog << \"New entry\" << endl;\n\n// Check if opened successfully\nifstream f(\"data.txt\");\nif (!f.is_open()) {\n    cerr << \"Failed to open file!\" << endl;\n    return 1;\n}\n\n// Binary mode\nofstream bin(\"data.bin\", ios::binary);",
+      "quiz": [
+        {
+          "question": "איזה mode מוסיף לסוף קובץ קיים?",
+          "options": ["ios::out", "ios::in", "ios::app", "ios::trunc"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "כתוב תוכנית שמוסיפה timestamp לקובץ log.txt בכל הרצה.",
+        "solution": "#include <fstream>\n#include <ctime>\nint main() {\n    ofstream log(\"log.txt\", ios::app);\n    time_t t = time(nullptr);\n    log << \"Run at: \" << ctime(&t);\n}"
+      }
+    },
+    {
+      "id": "8.4",
+      "title": "Binary Files",
+      "explanation": "כתיבה בינארית שומרת נתונים כמו שהם בזיכרון — מהיר וקומפקטי. <code>write()</code> / <code>read()</code> עם cast ל-<code>char*</code>.",
+      "code": "struct Record {\n    int id;\n    double value;\n    char name[20];\n};\n\n// Write binary\nRecord r = {1, 3.14, \"Test\"};\nofstream out(\"data.bin\", ios::binary);\nout.write(reinterpret_cast<char*>(&r), sizeof(r));\nout.close();\n\n// Read binary\nRecord r2;\nifstream in(\"data.bin\", ios::binary);\nin.read(reinterpret_cast<char*>(&r2), sizeof(r2));\ncout << r2.id << \" \" << r2.value; // 1 3.14",
+      "quiz": [
+        {
+          "question": "למה משתמשים ב-reinterpret_cast<char*> בכתיבה בינארית?",
+          "options": ["להמיר ל-string", "כי write/read מצפים ל-char*", "לשיפור ביצועים", "כי binary mode דורש זאת"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "שמור מערך של 3 ints לקובץ בינארי, ואז קרא אותם.",
+        "solution": "int arr[3] = {10, 20, 30};\nofstream out(\"arr.bin\", ios::binary);\nout.write(reinterpret_cast<char*>(arr), sizeof(arr));\nout.close();\nint arr2[3];\nifstream in(\"arr.bin\", ios::binary);\nin.read(reinterpret_cast<char*>(arr2), sizeof(arr2));\nfor(int x: arr2) cout << x << \" \"; // 10 20 30"
+      }
+    }
+  ]
+}

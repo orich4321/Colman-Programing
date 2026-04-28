@@ -1,0 +1,57 @@
+{
+  "title": "תכנות גנרי — Templates",
+  "description": "Template functions, template classes, generic algorithms",
+  "topics": [
+    {
+      "id": "9.1",
+      "title": "Template Functions",
+      "explanation": "<strong>Template function</strong> עובדת על כל טיפוס. הקומפיילר מייצר גרסה ספציפית לכל טיפוס שבו משתמשים.",
+      "code": "template<typename T>\nT maxOf(T a, T b) {\n    return (a > b) ? a : b;\n}\n\ntemplate<typename T>\nvoid printArray(T arr[], int n) {\n    for(int i=0; i<n; i++)\n        cout << arr[i] << \" \";\n    cout << endl;\n}\n\nint main() {\n    cout << maxOf(3, 7);        // int version\n    cout << maxOf(3.14, 2.72);  // double version\n    cout << maxOf('a', 'z');    // char version\n\n    int arr[] = {1,2,3};\n    printArray(arr, 3);\n}",
+      "quiz": [
+        {
+          "question": "מתי הקומפיילר מייצר את הקוד של template function?",
+          "options": ["בהגדרה", "בזמן קישור (link)", "כשמשתמשים בה עם טיפוס מסוים", "אף פעם"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "כתוב template function swap שמחליפה שני ערכים (כל טיפוס).",
+        "solution": "template<typename T>\nvoid mySwap(T& a, T& b) {\n    T tmp = a; a = b; b = tmp;\n}\nint main() {\n    int x=1, y=2; mySwap(x,y); cout<<x<<\" \"<<y; // 2 1\n}"
+      }
+    },
+    {
+      "id": "9.3",
+      "title": "Template Classes",
+      "explanation": "גם מחלקות יכולות להיות generic. שימושי למבני נתונים כמו Stack, Queue, Pair.",
+      "code": "template<typename T>\nclass Stack {\n    T data[100];\n    int top = -1;\npublic:\n    void push(T val) { data[++top] = val; }\n    T pop() { return data[top--]; }\n    T peek() const { return data[top]; }\n    bool empty() const { return top == -1; }\n};\n\nint main() {\n    Stack<int> si;\n    si.push(1); si.push(2); si.push(3);\n    cout << si.pop(); // 3\n\n    Stack<string> ss;\n    ss.push(\"hello\");\n    cout << ss.peek(); // hello\n}",
+      "quiz": [
+        {
+          "question": "מה ה-syntax ליצירת אובייקט מ-Stack<int>?",
+          "options": ["Stack s(int)", "Stack<int> s", "int Stack s", "Stack s<int>"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "הוסף ל-Stack template פונקציה size() שמחזירה את מספר האלמנטים.",
+        "solution": "int size() const { return top + 1; }"
+      }
+    },
+    {
+      "id": "9.4",
+      "title": "Inheriting Template Classes",
+      "explanation": "ניתן לרשת ממחלקת template. צריך לציין את הפרמטר כשיורשים.",
+      "code": "template<typename T>\nclass Container {\nprotected:\n    T items[100];\n    int count = 0;\npublic:\n    void add(T item) { items[count++] = item; }\n    int size() const { return count; }\n};\n\ntemplate<typename T>\nclass SortedContainer : public Container<T> {\npublic:\n    void addSorted(T item) {\n        int i = this->count;\n        while (i > 0 && this->items[i-1] > item) {\n            this->items[i] = this->items[i-1];\n            i--;\n        }\n        this->items[i] = item;\n        this->count++;\n    }\n};",
+      "quiz": [
+        {
+          "question": "כשיורשים מ-Container<T>, מה ה-syntax הנכון?",
+          "options": ["class D : public Container", "class D<T> : public Container<T>", "class D : Container<T>", "template class D extends Container"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "צור MinStack<T> שיורש מ-Stack<T> ומוסיף min() שמחזיר את המינימום.",
+        "solution": "template<typename T>\nclass MinStack : public Stack<T> {\n    Stack<T> minStack;\npublic:\n    void push(T val) {\n        Stack<T>::push(val);\n        if(minStack.empty() || val <= minStack.peek())\n            minStack.push(val);\n    }\n    T min() { return minStack.peek(); }\n};"
+      }
+    }
+  ]
+}

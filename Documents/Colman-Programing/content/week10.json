@@ -1,0 +1,40 @@
+{
+  "title": "STL",
+  "description": "Standard Template Library — containers, iterators, algorithms",
+  "topics": [
+    {
+      "id": "10.1",
+      "title": "STL — מבוא",
+      "explanation": "ה-<strong>STL</strong> (Standard Template Library) כוללת:<br><ul><li><strong>Containers</strong>: vector, list, map, set, queue, stack</li><li><strong>Iterators</strong>: מצביעים לאלמנטים</li><li><strong>Algorithms</strong>: sort, find, for_each, count_if</li></ul>",
+      "code": "#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<int> v = {5, 3, 1, 4, 2};\n\n    sort(v.begin(), v.end()); // STL algorithm\n\n    for (int x : v)           // range-based for\n        cout << x << \" \";     // 1 2 3 4 5\n\n    auto it = find(v.begin(), v.end(), 3);\n    if (it != v.end())\n        cout << \"Found: \" << *it; // Found: 3\n}",
+      "quiz": [
+        {
+          "question": "מה מחזירה find() כשלא מוצאת?",
+          "options": ["nullptr", "-1", "end()", "false"],
+          "correct": 2
+        }
+      ],
+      "exercise": {
+        "prompt": "צור vector<string> עם 4 שמות. מיין אותו והדפס.",
+        "solution": "#include <vector>\n#include <algorithm>\nvector<string> names = {\"David\",\"Alice\",\"Bob\",\"Charlie\"};\nsort(names.begin(), names.end());\nfor(auto& n : names) cout << n << \" \";\n// Alice Bob Charlie David"
+      }
+    },
+    {
+      "id": "10.3",
+      "title": "Function Objects (Functors)",
+      "explanation": "ב-STL, algorithms כמו sort מקבלים <strong>comparator</strong> — שיכול להיות function pointer, functor, או lambda.",
+      "code": "struct DescOrder {\n    bool operator()(int a, int b) const {\n        return a > b; // descending\n    }\n};\n\nint main() {\n    vector<int> v = {3,1,4,1,5};\n    sort(v.begin(), v.end(), DescOrder()); // functor\n    for(int x : v) cout << x << \" \"; // 5 4 3 1 1\n\n    // Or with lambda:\n    sort(v.begin(), v.end(), [](int a, int b){ return a < b; });\n}",
+      "quiz": [
+        {
+          "question": "מה צריך functor שמשמש כ-comparator?",
+          "options": ["להיות function", "לממש operator()(T a, T b)", "לרשת מ-Comparator", "להיות static"],
+          "correct": 1
+        }
+      ],
+      "exercise": {
+        "prompt": "כתוב functor LongerFirst שממיין strings לפי אורך, ארוך יותר קודם.",
+        "solution": "struct LongerFirst {\n    bool operator()(const string& a, const string& b) const {\n        return a.size() > b.size();\n    }\n};\nvector<string> v={\"hi\",\"hello\",\"hey\",\"howdy\"};\nsort(v.begin(),v.end(),LongerFirst());\nfor(auto& s:v) cout<<s<<\" \"; // hello howdy hey hi"
+      }
+    }
+  ]
+}
