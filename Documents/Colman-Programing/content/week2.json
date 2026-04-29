@@ -5,8 +5,8 @@
     {
       "id": "2.1",
       "title": "Constructors",
-      "explanation": "<strong>Constructor</strong> הוא פונקציה מיוחדת שנקראת אוטומטית כשנוצר אובייקט. שמו זהה לשם המחלקה, אין לו return type.<br><br>סוגים: default (ללא פרמטרים), parameterized (עם פרמטרים), ניתן להגדיר כמה constructors (overloading).",
-      "code": "class Student {\nprivate:\n    string name;\n    int grade;\npublic:\n    // Default constructor\n    Student() : name(\"Unknown\"), grade(0) {}\n\n    // Parameterized constructor\n    Student(string n, int g) : name(n), grade(g) {}\n\n    void print() { cout << name << \": \" << grade << endl; }\n};\n\nint main() {\n    Student s1;               // default\n    Student s2(\"Alice\", 90); // parameterized\n    s2.print(); // Alice: 90\n}",
+      "explanation": "<strong>Constructor</strong> הוא פונקציה מיוחדת שנקראת אוטומטית כשנוצר אובייקט. שמו זהה לשם המחלקה ואין לו return type. Constructor מבטיח שהאובייקט תמיד נוצר במצב תקין — ללא constructor, שדות לא מאותחלים ומכילים ערכי זבל.<br><br>קיימים מספר סוגים: <strong>default constructor</strong> (ללא פרמטרים), <strong>parameterized constructor</strong> (עם פרמטרים), ו-<strong>delegating constructor</strong> (ב-C++11 — ctor שקורא ל-ctor אחר). ניתן להגדיר כמה constructors (overloading) לאותה מחלקה.<br><br>אנלוגיה: Constructor הוא כמו טופס הרשמה שחייבים למלא כשנוצר חשבון. הוא מבטיח שהחשבון מתחיל עם כל הנתונים הנדרשים.",
+      "code": "// ── דוגמה 1: סוגי constructors ──────────────────────────\nclass Student {\nprivate:\n    string name;\n    int grade;\npublic:\n    // Default constructor\n    Student() : name(\"Unknown\"), grade(0) {\n        cout << \"Default ctor called\" << endl;\n    }\n    // Parameterized constructor\n    Student(string n, int g) : name(n), grade(g) {\n        cout << \"Param ctor: \" << n << endl;\n    }\n    void print() { cout << name << \": \" << grade << endl; }\n};\n\nint main() {\n    Student s1;               // default ctor\n    Student s2(\"Alice\", 90); // parameterized ctor\n    Student s3 = Student(\"Bob\", 75); // also parameterized\n    s2.print(); // Alice: 90\n    s3.print(); // Bob: 75\n}\n\n// ── דוגמה 2: constructor overloading ─────────────────────\nclass Rectangle {\n    double w, h;\npublic:\n    Rectangle()                  : w(1), h(1) {}  // unit square\n    Rectangle(double side)       : w(side), h(side) {} // square\n    Rectangle(double w, double h): w(w), h(h) {}   // general\n    double area() { return w * h; }\n};\n\nint main() {\n    Rectangle r1;       // 1x1\n    Rectangle r2(5);    // 5x5\n    Rectangle r3(4, 3); // 4x3\n    cout << r3.area();  // 12\n}\n\n// ── דוגמה 3: delegating constructor (C++11) ──────────────\nclass Config {\n    string host;\n    int port;\n    bool ssl;\npublic:\n    Config(string h, int p, bool s) : host(h), port(p), ssl(s) {}\n    Config(string h, int p) : Config(h, p, false) {} // delegate\n    Config(string h)        : Config(h, 8080) {}      // delegate\n};",
       "quiz": [
         {
           "question": "מה ה-return type של constructor?",
@@ -17,35 +17,55 @@
           "question": "מתי נקרא ה-constructor?",
           "options": ["כשמוחקים אובייקט", "כשיוצרים אובייקט", "ידנית בלבד", "כשקוראים לפונקציה"],
           "correct": 1
+        },
+        {
+          "question": "מה קורה אם לא מגדירים constructor כלל?",
+          "options": ["שגיאת קומפיילציה", "הקומפיילר מייצר default constructor אוטומטי", "האובייקט לא ניתן ליצירה", "כל השדות יאותחלו לאפס"],
+          "correct": 1
+        },
+        {
+          "question": "האם ניתן להגדיר מספר constructors לאותה מחלקה?",
+          "options": ["לא, רק אחד", "כן, כל עוד חתימות שונות (overloading)", "כן, אבל רק שניים", "רק אם שם המחלקה שונה"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "צור מחלקה Point עם שדות x, y. הוסף constructor שמקבל שני doubles ומאתחל אותם.",
-        "solution": "class Point {\npublic:\n    double x, y;\n    Point(double x, double y) : x(x), y(y) {}\n    void print() { cout << \"(\" << x << \", \" << y << \")\"; }\n};\nint main() {\n    Point p(3.0, 4.0);\n    p.print(); // (3, 4)\n}"
+        "prompt": "צור מחלקה Point עם שדות x, y. הוסף: (1) default constructor שמאתחל ל-(0,0), (2) constructor שמקבל שני doubles, (3) פונקציה print() שמדפיסה (x, y).",
+        "solution": "class Point {\npublic:\n    double x, y;\n    Point() : x(0), y(0) {}\n    Point(double x, double y) : x(x), y(y) {}\n    void print() { cout << \"(\" << x << \", \" << y << \")\"; }\n    double distance() { return sqrt(x*x + y*y); }\n};\nint main() {\n    Point origin;        // (0, 0)\n    Point p(3.0, 4.0);   // (3, 4)\n    p.print();           // (3, 4)\n    cout << p.distance(); // 5\n}"
       }
     },
     {
       "id": "2.2",
       "title": "Initialization List",
-      "explanation": "ה-<strong>initialization list</strong> מאתחל שדות לפני כניסה לגוף ה-constructor. הוא הכרחי עבור: <code>const</code> fields, references, ואובייקטים ללא default constructor.<br><br>syntax: <code>Constructor() : field1(val1), field2(val2) { }</code>",
-      "code": "class Engine {\npublic:\n    const int cylinders; // must use init list!\n    string brand;\n\n    Engine(int c, string b) : cylinders(c), brand(b) {\n        // cylinders = c; // ERROR — can't assign to const here\n    }\n};\n\nclass Car {\n    Engine engine; // Engine has no default constructor\n    int year;\npublic:\n    Car(int c, string b, int y) : engine(c, b), year(y) {}\n};",
+      "explanation": "ה-<strong>initialization list</strong> מאתחל שדות לפני כניסה לגוף ה-constructor. Syntax: <code>Constructor(params) : field1(val1), field2(val2) { }</code><br><br>שימוש ב-initialization list הוא <strong>חובה</strong> עבור:<ul><li><strong>const fields</strong> — לא ניתן להשים להם ערך בגוף ה-ctor</li><li><strong>reference fields</strong> — חייבים אתחול מיידי</li><li><strong>אובייקטים ללא default constructor</strong> — חייבים לקרוא לctor שלהם</li></ul><br>גם כשלא חובה, initialization list <strong>עדיף</strong> מבחינת ביצועים: ב-assignment בגוף ה-ctor, האובייקט כבר עבר construction (עם default ctor) ואז שוב assignment — כפול עבודה!",
+      "code": "// ── דוגמה 1: const ו-reference fields חובה ──────────────\nclass Engine {\npublic:\n    const int cylinders; // must use init list!\n    const string brand;  // must use init list!\n    int& refCount;       // reference — must use init list!\n\n    Engine(int c, string b, int& ref)\n        : cylinders(c), brand(b), refCount(ref) {\n        // cylinders = c; // ERROR! can't assign to const here\n    }\n};\n\n// ── דוגמה 2: אובייקט ללא default constructor ─────────────\nclass GPS {\npublic:\n    GPS(double lat, double lon) : lat_(lat), lon_(lon) {}\nprivate:\n    double lat_, lon_;\n};\n\nclass Car {\n    GPS gps;   // GPS has no default constructor!\n    int year;\npublic:\n    Car(double lat, double lon, int y)\n        : gps(lat, lon), year(y) {} // must call GPS ctor\n};\n\n// ── דוגמה 3: ביצועים — init list עדיף ───────────────────\nclass Bad {\n    string name;\npublic:\n    Bad(string n) {   // name first gets default-constructed\n        name = n;     // then assigned — extra work!\n    }\n};\n\nclass Good {\n    string name;\npublic:\n    Good(string n) : name(n) {} // constructed once, directly\n};",
       "quiz": [
         {
           "question": "מה חובה לאתחל דרך initialization list?",
-          "options": ["כל השדות", "שדות const בלבד", "שדות const + references + אובייקטים ללא default ctor", "שדות private בלבד"],
+          "options": ["כל השדות", "שדות public בלבד", "שדות const + references + אובייקטים ללא default ctor", "שדות private בלבד"],
           "correct": 2
+        },
+        {
+          "question": "מה ה-syntax של initialization list?",
+          "options": ["Constructor() { init: x=1; }", "Constructor() : x(1), y(2) {}", "Constructor() = x(1)", "init Constructor() x(1)"],
+          "correct": 1
+        },
+        {
+          "question": "מדוע עדיף initialization list על assignment בגוף ה-ctor לשדות string?",
+          "options": ["אין הבדל", "initialization list בונה פעם אחת, assignment בונה פעמיים", "assignment מהיר יותר", "initialization list עובד רק עם primitives"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "הוסף ל-Engine שדה const string serial. אתחל אותו דרך initialization list.",
-        "solution": "class Engine {\npublic:\n    const int cylinders;\n    const string serial;\n    Engine(int c, string s) : cylinders(c), serial(s) {}\n};"
+        "prompt": "הוסף ל-Engine שדה const string serial. אתחל אותו דרך initialization list. הוסף גם שדה int& ownerRef שיכיל reference לcounter של הבעלים.",
+        "solution": "class Engine {\npublic:\n    const int cylinders;\n    const string serial;\n    Engine(int c, string s) : cylinders(c), serial(s) {}\n    void describe() {\n        cout << cylinders << \" cyl, serial: \" << serial;\n    }\n};\n\nint main() {\n    Engine e(4, \"ENG-001\");\n    e.describe(); // 4 cyl, serial: ENG-001\n}"
       }
     },
     {
       "id": "2.3",
       "title": "Copy Constructor ו-Destructor",
-      "explanation": "<strong>Copy Constructor</strong> נקרא כשמעתיקים אובייקט. חתימה: <code>ClassName(const ClassName& other)</code>.<br><br><strong>Destructor</strong> נקרא כשאובייקט נהרס (יוצא מscope או delete). שמו <code>~ClassName()</code>, אין פרמטרים, אין return type. חשוב לשחרור זיכרון דינמי.",
-      "code": "class MyArray {\n    int* data;\n    int size;\npublic:\n    MyArray(int n) : size(n) {\n        data = new int[n]; // allocate\n    }\n\n    // Copy Constructor — deep copy!\n    MyArray(const MyArray& other) : size(other.size) {\n        data = new int[size];\n        for (int i = 0; i < size; i++)\n            data[i] = other.data[i];\n    }\n\n    // Destructor\n    ~MyArray() {\n        delete[] data; // free memory\n    }\n};",
+      "explanation": "<strong>Copy Constructor</strong> נקרא כשמעתיקים אובייקט: <code>Student s2 = s1;</code> או כשמעבירים by value. חתימה: <code>ClassName(const ClassName& other)</code>. ללא copy constructor מפורש, הקומפיילר מייצר shallow copy — מסוכן אם יש זיכרון דינמי (שני אובייקטים יצביעו לאותו זיכרון!).<br><br><strong>Rule of Three (כלל השלוש):</strong> אם צריך אחד מ: destructor, copy constructor, copy assignment operator — כנראה צריך את כולם שלושה.<br><br><strong>Destructor</strong> נקרא כשאובייקט נהרס (יוצא מ-scope, delete, סוף התוכנית). שמו: <code>~ClassName()</code>. חשוב לשחרור זיכרון דינמי, סגירת קבצים וכד'. אם לא מגדירים — הקומפיילר מייצר destructor ריק (לא משחרר זיכרון דינמי!).",
+      "code": "// ── דוגמה 1: shallow copy בעיה ──────────────────────────\nclass BadArray {\n    int* data;\npublic:\n    BadArray(int n) { data = new int[n]; }\n    ~BadArray()     { delete[] data; }   // will double-free!\n    // No copy ctor — compiler makes shallow copy\n    // BadArray b = a; // both point to same data — CRASH!\n};\n\n// ── דוגמה 2: deep copy (נכון) ─────────────────────────────\nclass MyArray {\n    int* data;\n    int size;\npublic:\n    MyArray(int n) : size(n) {\n        data = new int[n];\n        cout << \"Ctor: allocated \" << n << \" ints\" << endl;\n    }\n    // Copy Constructor — deep copy!\n    MyArray(const MyArray& other) : size(other.size) {\n        data = new int[size];          // new allocation!\n        for (int i = 0; i < size; i++)\n            data[i] = other.data[i];   // copy data\n        cout << \"Copy ctor\" << endl;\n    }\n    // Destructor\n    ~MyArray() {\n        delete[] data;\n        cout << \"Dtor\" << endl;\n    }\n    int& operator[](int i) { return data[i]; }\n    int getSize() const { return size; }\n};\n\nint main() {\n    MyArray a(3);\n    a[0] = 10; a[1] = 20; a[2] = 30;\n    MyArray b = a; // calls copy constructor\n    b[0] = 99;     // doesn't affect a!\n    cout << a[0];  // 10 — independent\n    cout << b[0];  // 99\n} // both destructors called safely\n\n// ── דוגמה 3: מתי נקרא copy constructor ──────────────────\nvoid printArr(MyArray arr) {} // by value — calls copy ctor!\nvoid printRef(const MyArray& arr) {} // by ref — no copy",
       "quiz": [
         {
           "question": "מה חתימת ה-copy constructor?",
@@ -56,12 +76,40 @@
           "question": "מתי נקרא ה-destructor?",
           "options": ["כשיוצרים אובייקט", "כשמעתיקים אובייקט", "כשהאובייקט נהרס/יוצא מ-scope", "ידנית בלבד"],
           "correct": 2
+        },
+        {
+          "question": "מה בעיית shallow copy עם זיכרון דינמי?",
+          "options": ["כלום", "שני אובייקטים יצביעו לאותו זיכרון ויגרמו ל-double free", "העתקה איטית", "שגיאת קומפיילציה"],
+          "correct": 1
+        },
+        {
+          "question": "אם מחלקה ניהול גרף מגדירה destructor לשחרור זיכרון, מה כלל השלוש אומר?",
+          "options": ["כלום, destructor מספיק", "גם copy constructor וגם copy assignment operator צריכים הגדרה", "רק copy constructor נחוץ", "רק move constructor נחוץ"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "צור מחלקה Buffer עם char* data. ממש constructor, copy constructor ו-destructor.",
-        "solution": "class Buffer {\n    char* data;\n    int size;\npublic:\n    Buffer(int n) : size(n) { data = new char[n]; }\n    Buffer(const Buffer& o) : size(o.size) {\n        data = new char[size];\n        for(int i=0;i<size;i++) data[i]=o.data[i];\n    }\n    ~Buffer() { delete[] data; }\n};"
+        "prompt": "צור מחלקה Buffer עם char* data ו-int size. ממש: (1) constructor שמקצה זיכרון, (2) copy constructor עם deep copy, (3) destructor שמשחרר זיכרון.",
+        "solution": "class Buffer {\n    char* data;\n    int size;\npublic:\n    Buffer(int n) : size(n) {\n        data = new char[n];\n        cout << \"Ctor (\" << n << \")\" << endl;\n    }\n    Buffer(const Buffer& o) : size(o.size) {\n        data = new char[size];\n        for(int i = 0; i < size; i++)\n            data[i] = o.data[i];\n        cout << \"Copy ctor\" << endl;\n    }\n    ~Buffer() {\n        delete[] data;\n        cout << \"Dtor\" << endl;\n    }\n    char& operator[](int i) { return data[i]; }\n};\n\nint main() {\n    Buffer b1(5);\n    b1[0] = 'H'; b1[1] = 'i';\n    Buffer b2 = b1; // deep copy\n    b2[0] = 'X';   // doesn't affect b1\n    cout << b1[0];  // H\n    cout << b2[0];  // X\n}"
       }
+    }
+  ],
+  "summary": "שבוע 2 מכסה את מחזור חיי האובייקט. Constructor מבטיח אתחול תקין בעת יצירה — בשלושה סוגים: default, parameterized, ו-delegating. Initialization list הכרחית לאתחול const fields, references, ואובייקטים ללא default constructor, וגם יעילה יותר. Copy constructor חייב ליישם deep copy כשיש זיכרון דינמי — shallow copy גורמת ל-double free. כלל השלוש: destructor + copy ctor + copy assignment חייבים להופיע יחד.",
+  "weekQuiz": [
+    {
+      "question": "מה הבעיה עם copy constructor שמייצר הקומפיילר כברירת מחדל?",
+      "options": ["הוא לא קיים", "הוא מבצע shallow copy שמסוכנת עם זיכרון דינמי", "הוא מקצה זיכרון חדש תמיד", "הוא קורא ל-destructor"],
+      "correct": 1
+    },
+    {
+      "question": "class X { const int n; public: X(int v) { n = v; } } — מה הבעיה?",
+      "options": ["אין בעיה", "const field חייב אתחול ב-initialization list, לא ב-body", "חסר return type", "n לא יכול להיות const"],
+      "correct": 1
+    },
+    {
+      "question": "מה כלל השלוש (Rule of Three)?",
+      "options": ["מחלקה צריכה 3 constructors", "אם מגדירים destructor/copy-ctor/copy-assign אחד, צריך את כולם", "מחלקה לא יכולה להיות גדולה מ-3 שדות", "constructor, copy-ctor ו-move-ctor"],
+      "correct": 1
     }
   ]
 }

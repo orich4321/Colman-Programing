@@ -5,8 +5,8 @@
     {
       "id": "13",
       "title": "Student Manager — Full Example",
-      "explanation": "דוגמה מסכמת שמשלבת את כל המושגים שנלמדו: מחלקות, ירושה, STL containers, קבצים, ו-smart pointers.",
-      "code": "#include <iostream>\n#include <vector>\n#include <memory>\n#include <fstream>\n#include <algorithm>\nusing namespace std;\n\nclass Person {\nprotected:\n    string name;\n    int age;\npublic:\n    Person(string n, int a) : name(n), age(a) {}\n    virtual void print() const {\n        cout << name << \" (age \" << age << \")\";\n    }\n    virtual ~Person() {}\n    string getName() const { return name; }\n};\n\nclass Student : public Person {\n    string id;\n    double gpa;\npublic:\n    Student(string n, int a, string i, double g)\n        : Person(n, a), id(i), gpa(g) {}\n    void print() const override {\n        Person::print();\n        cout << \" | ID: \" << id << \" GPA: \" << gpa << endl;\n    }\n    double getGPA() const { return gpa; }\n    void save(ofstream& f) const {\n        f << name << \",\" << age << \",\" << id << \",\" << gpa << \"\\n\";\n    }\n};\n\nclass StudentManager {\n    vector<shared_ptr<Student>> students;\npublic:\n    void add(shared_ptr<Student> s) { students.push_back(s); }\n\n    void printAll() const {\n        for (auto& s : students) s->print();\n    }\n\n    void sortByGPA() {\n        sort(students.begin(), students.end(),\n            [](const shared_ptr<Student>& a, const shared_ptr<Student>& b) {\n                return a->getGPA() > b->getGPA();\n            });\n    }\n\n    void saveToFile(const string& filename) const {\n        ofstream f(filename);\n        for (auto& s : students) s->save(f);\n    }\n};\n\nint main() {\n    StudentManager mgr;\n    mgr.add(make_shared<Student>(\"Alice\", 20, \"S001\", 3.9));\n    mgr.add(make_shared<Student>(\"Bob\",   21, \"S002\", 3.5));\n    mgr.add(make_shared<Student>(\"Carol\", 22, \"S003\", 3.7));\n\n    mgr.sortByGPA();\n    mgr.printAll();\n    mgr.saveToFile(\"students.csv\");\n}",
+      "explanation": "דוגמה מסכמת שמשלבת את כל המושגים שנלמדו: מחלקות + ירושה + polymorphism + operator overloading + templates + STL containers + lambda expressions + קבצים + smart pointers.<br><br>ה-design pattern: <strong>Manager/Repository pattern</strong> — StudentManager מנהל אוסף של Students ומספק פעולות CRUD (Create, Read, Update, Delete). Person היא Base class, Student ו-Teacher הם Derived classes.<br><br>שים לב לשימוש ב-<code>shared_ptr</code> כדי לאפשר polymorphism (מחסן Base*) עם automatic memory management. Lambda expressions משמשות כcomparators לsort ו-filter.",
+      "code": "#include <iostream>\n#include <vector>\n#include <memory>\n#include <fstream>\n#include <algorithm>\n#include <stdexcept>\nusing namespace std;\n\n// ── Base class ──────────────────────────────────────────────\nclass Person {\nprotected:\n    string name;\n    int age;\npublic:\n    Person(string n, int a) : name(n), age(a) {\n        if (a < 0 || a > 150) throw invalid_argument(\"Invalid age\");\n    }\n    virtual void print() const {\n        cout << name << \" (age \" << age << \")\";\n    }\n    virtual string toCSV() const {\n        return name + \",\" + to_string(age);\n    }\n    virtual ~Person() {}\n    string getName() const { return name; }\n    int    getAge()  const { return age; }\n    // operator< for sorting\n    bool operator<(const Person& o) const { return name < o.name; }\n};\n\n// ── Derived: Student ────────────────────────────────────────\nclass Student : public Person {\n    string id;\n    double gpa;\npublic:\n    Student(string n, int a, string i, double g)\n        : Person(n, a), id(i), gpa(g) {\n        if (g < 0 || g > 4.0) throw invalid_argument(\"Invalid GPA\");\n    }\n    void print() const override {\n        Person::print();\n        cout << \" | ID: \" << id << \" GPA: \" << gpa << endl;\n    }\n    string toCSV() const override {\n        return Person::toCSV() + \",\" + id + \",\" + to_string(gpa);\n    }\n    double getGPA() const { return gpa; }\n    string getID()  const { return id; }\n    bool isPassing() const { return gpa >= 2.0; }\n};\n\n// ── Derived: Teacher ────────────────────────────────────────\nclass Teacher : public Person {\n    string department;\n    double salary;\npublic:\n    Teacher(string n, int a, string dept, double sal)\n        : Person(n, a), department(dept), salary(sal) {}\n    void print() const override {\n        Person::print();\n        cout << \" | Dept: \" << department\n             << \" Salary: $\" << salary << endl;\n    }\n    string toCSV() const override {\n        return Person::toCSV() + \",\" + department + \",\" + to_string(salary);\n    }\n};\n\n// ── StudentManager ──────────────────────────────────────────\nclass StudentManager {\n    vector<shared_ptr<Student>> students;\npublic:\n    void add(shared_ptr<Student> s) { students.push_back(s); }\n\n    void printAll() const {\n        cout << \"=== All Students (\" << students.size() << \") ===\" << endl;\n        for (auto& s : students) s->print();\n    }\n\n    void sortByGPA() {\n        sort(students.begin(), students.end(),\n            [](const shared_ptr<Student>& a, const shared_ptr<Student>& b) {\n                return a->getGPA() > b->getGPA(); // descending\n            });\n    }\n\n    void sortByName() {\n        sort(students.begin(), students.end(),\n            [](const shared_ptr<Student>& a, const shared_ptr<Student>& b) {\n                return a->getName() < b->getName();\n            });\n    }\n\n    vector<shared_ptr<Student>> getHonors(double minGPA = 3.5) const {\n        vector<shared_ptr<Student>> result;\n        for (auto& s : students)\n            if (s->getGPA() >= minGPA) result.push_back(s);\n        return result;\n    }\n\n    shared_ptr<Student> findByName(const string& n) const {\n        auto it = find_if(students.begin(), students.end(),\n            [&n](const shared_ptr<Student>& s){ return s->getName() == n; });\n        return (it != students.end()) ? *it : nullptr;\n    }\n\n    void saveToFile(const string& filename) const {\n        ofstream f(filename);\n        if (!f.is_open()) throw runtime_error(\"Cannot open \" + filename);\n        for (auto& s : students) f << s->toCSV() << \"\\n\";\n        cout << \"Saved \" << students.size() << \" students to \" << filename << endl;\n    }\n\n    void removeByID(const string& id) {\n        students.erase(\n            remove_if(students.begin(), students.end(),\n                [&id](const shared_ptr<Student>& s){ return s->getID() == id; }),\n            students.end());\n    }\n\n    double averageGPA() const {\n        if (students.empty()) return 0.0;\n        double sum = 0;\n        for (auto& s : students) sum += s->getGPA();\n        return sum / students.size();\n    }\n\n    int size() const { return students.size(); }\n};\n\nint main() {\n    StudentManager mgr;\n    mgr.add(make_shared<Student>(\"Alice\",  20, \"S001\", 3.9));\n    mgr.add(make_shared<Student>(\"Bob\",    21, \"S002\", 3.5));\n    mgr.add(make_shared<Student>(\"Carol\",  22, \"S003\", 3.7));\n    mgr.add(make_shared<Student>(\"David\",  20, \"S004\", 2.8));\n    mgr.add(make_shared<Student>(\"Eve\",    23, \"S005\", 1.9));\n\n    mgr.sortByGPA();\n    mgr.printAll();\n\n    auto honors = mgr.getHonors();\n    cout << \"Honors students: \" << honors.size() << endl;\n\n    auto alice = mgr.findByName(\"Alice\");\n    if (alice) alice->print();\n\n    cout << \"Average GPA: \" << mgr.averageGPA() << endl;\n\n    mgr.removeByID(\"S005\"); // remove Eve\n    cout << \"After removal: \" << mgr.size() << \" students\" << endl;\n\n    mgr.saveToFile(\"students.csv\");\n\n    // Exception handling\n    try {\n        auto bad = make_shared<Student>(\"Bad\", 20, \"S999\", 5.0); // GPA > 4\n    } catch (const invalid_argument& e) {\n        cout << \"Caught: \" << e.what() << endl;\n    }\n}",
       "quiz": [
         {
           "question": "למה StudentManager מחזיק vector<shared_ptr<Student>> ולא vector<Student>?",
@@ -15,14 +15,47 @@
         },
         {
           "question": "אילו מושגים מהקורס מופיעים בדוגמה זו?",
-          "options": ["רק STL", "רק ירושה", "מחלקות, ירושה, virtual, STL, files, smart pointers, lambda", "רק smart pointers"],
+          "options": ["רק STL", "רק ירושה", "מחלקות, ירושה, virtual, STL, files, smart pointers, lambda, exceptions", "רק smart pointers"],
           "correct": 2
+        },
+        {
+          "question": "removeByID משתמש ב-erase+remove_if. למה לא רק erase?",
+          "options": ["erase לא עובד", "remove_if מזיז אלמנטים לסוף, erase מוחק אותם — שניהם נחוצים", "remove_if מוחק לבד", "ביצועים"],
+          "correct": 1
+        },
+        {
+          "question": "findByName מחזיר nullptr כשלא מוצא. מה חשוב לבדוק לפני שימוש?",
+          "options": ["לא צריך לבדוק", "בדיקת nullptr לפני dereference: if(result) result->method()", "להשתמש ב-dynamic_cast", "לZRVN try/catch"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "הוסף ל-StudentManager פונקציה findByName(string) שמחזירה shared_ptr לסטודנט (או nullptr).",
-        "solution": "shared_ptr<Student> findByName(const string& n) {\n    auto it = find_if(students.begin(), students.end(),\n        [&n](const shared_ptr<Student>& s){ return s->getName() == n; });\n    return (it != students.end()) ? *it : nullptr;\n}"
+        "prompt": "הוסף ל-StudentManager: (1) loadFromFile(filename) שטוענת students מ-CSV, (2) getByAgeRange(min, max) שמחזירה students בטווח גיל, (3) printStatistics() שמדפיסה מינימום/מקסימום/ממוצע GPA.",
+        "solution": "void loadFromFile(const string& filename) {\n    ifstream f(filename);\n    if (!f.is_open()) throw runtime_error(\"Cannot open \" + filename);\n    string line;\n    while (getline(f, line)) {\n        // parse: name,age,id,gpa\n        istringstream ss(line);\n        string name, id, tok;\n        int age; double gpa;\n        getline(ss, name, ',');\n        getline(ss, tok, ','); age = stoi(tok);\n        getline(ss, id, ',');\n        getline(ss, tok, ','); gpa = stod(tok);\n        students.push_back(make_shared<Student>(name, age, id, gpa));\n    }\n}\n\nvector<shared_ptr<Student>> getByAgeRange(int minAge, int maxAge) const {\n    vector<shared_ptr<Student>> result;\n    for (auto& s : students)\n        if (s->getAge() >= minAge && s->getAge() <= maxAge)\n            result.push_back(s);\n    return result;\n}\n\nvoid printStatistics() const {\n    if (students.empty()) { cout << \"No students\"; return; }\n    double mn = students[0]->getGPA();\n    double mx = mn, sum = 0;\n    for (auto& s : students) {\n        double g = s->getGPA();\n        mn = min(mn, g);\n        mx = max(mx, g);\n        sum += g;\n    }\n    cout << \"Min GPA: \" << mn << endl;\n    cout << \"Max GPA: \" << mx << endl;\n    cout << \"Avg GPA: \" << sum/students.size() << endl;\n}"
       }
+    }
+  ],
+  "summary": "שבוע 13 — דוגמה מסכמת שמשלבת את כל מושגי הקורס: מחלקות + ירושה + virtual/polymorphism + operator overloading + STL (vector, algorithm, lambda) + קבצים (ofstream/ifstream) + smart pointers (shared_ptr) + exception handling. Manager pattern מנהל אוסף אובייקטים עם CRUD פעולות. זהו model לprojects OOP מקצועיים.",
+  "weekQuiz": [
+    {
+      "question": "מדוע Person::print() מוגדר כ-virtual?",
+      "options": ["convention", "כדי ש-Student::print() ו-Teacher::print() ייקראו דרך Person* (polymorphism)", "כי print מקבל const", "כדי למנוע override"],
+      "correct": 1
+    },
+    {
+      "question": "findByName משתמש ב-find_if + lambda. מה היתרון על לולאה ידנית?",
+      "options": ["מהיר יותר", "קוד קצר יותר ו-expressive, מנצל STL idioms", "find_if מהיר יותר", "lambda מאפשר parallel"],
+      "correct": 1
+    },
+    {
+      "question": "אם Student::toCSV() קורא ל-Person::toCSV() — מה עיקרון OOP זה מדגים?",
+      "options": ["Encapsulation", "שימוש חוזר בקוד Base ב-Derived (Inheritance + code reuse)", "Polymorphism", "Template method pattern"],
+      "correct": 1
+    },
+    {
+      "question": "make_shared<Student>(...) עדיף על new Student(...) בגלל:",
+      "options": ["syntax", "אחד allocation לobject + control block, בטוח מexception, ברור בבעלות", "מהיר יותר תמיד", "unique_ptr requirements"],
+      "correct": 1
     }
   ]
 }

@@ -5,36 +5,84 @@
     {
       "id": "11.3",
       "title": "Lambda Expressions",
-      "explanation": "<strong>Lambda</strong> היא פונקציה אנונימית שניתן להגדיר inline.<br>syntax: <code>[capture](params) -> return { body }</code><br><strong>Capture</strong>: <code>[=]</code> — העתק כל משתנה, <code>[&]</code> — reference, <code>[x]</code> — רק x.",
-      "code": "#include <vector>\n#include <algorithm>\n\nint main() {\n    vector<int> v = {1,2,3,4,5,6};\n\n    // Filter — keep only > threshold\n    int threshold = 3;\n    auto it = remove_if(v.begin(), v.end(),\n        [threshold](int x) { return x <= threshold; });\n    v.erase(it, v.end());\n    for(int x : v) cout << x << \" \"; // 4 5 6\n\n    // Sort descending\n    sort(v.begin(), v.end(), [](int a, int b){ return a > b; });\n\n    // for_each with capture by ref\n    int sum = 0;\n    for_each(v.begin(), v.end(), [&sum](int x){ sum += x; });\n    cout << sum;\n}",
+      "explanation": "<strong>Lambda</strong> היא פונקציה אנונימית שניתן להגדיר inline (מוסד ב-C++11). Syntax: <code>[capture](params) -> return { body }</code>. Lambda היא בעצם syntactic sugar ל-functor אנונימי.<br><br><strong>Capture list</strong> קובעת מאילו משתנים חיצוניים ה-lambda יכול לגשת:<ul><li><code>[]</code> — לא ללכוד כלום</li><li><code>[=]</code> — ללכוד הכל by value</li><li><code>[&]</code> — ללכוד הכל by reference</li><li><code>[x, &y]</code> — x by value, y by reference</li></ul><br>טעות נפוצה: capture by reference למשתנה שיוצא מscope לפני שהlambda נקראת — dangling reference!",
+      "code": "// ── דוגמה 1: lambdas בסיסיים ─────────────────────────────\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    // simple lambda\n    auto greet = [](string name) { cout << \"Hello, \" << name; };\n    greet(\"World\"); // Hello, World\n\n    // lambda with return type\n    auto square = [](int x) -> int { return x * x; };\n    cout << square(5); // 25\n\n    // lambda with capture by value\n    int threshold = 3;\n    vector<int> v = {1,2,3,4,5,6};\n    auto it = remove_if(v.begin(), v.end(),\n        [threshold](int x) { return x <= threshold; });\n    v.erase(it, v.end());\n    for (int x : v) cout << x << \" \"; // 4 5 6\n}\n\n// ── דוגמה 2: capture by reference ───────────────────────\nint main() {\n    int sum = 0;\n    vector<int> v = {1,2,3,4,5};\n    for_each(v.begin(), v.end(), [&sum](int x) { sum += x; });\n    cout << sum; // 15\n\n    // Sorting descending with lambda\n    sort(v.begin(), v.end(), [](int a, int b) { return a > b; });\n    for (int x : v) cout << x << \" \"; // 5 4 3 2 1\n}\n\n// ── דוגמה 3: lambda מורכב עם state ─────────────────────\nint main() {\n    // mutable lambda — can modify captured-by-value\n    int counter = 0;\n    auto inc = [counter]() mutable {\n        counter++; // modifies local copy of counter\n        return counter;\n    };\n    cout << inc() << inc() << inc(); // 1 2 3\n    cout << counter; // 0 — original unchanged!\n\n    // lambda in variable — generic lambda (C++14)\n    auto maxOf = [](auto a, auto b) { return a > b ? a : b; };\n    cout << maxOf(3, 7);       // 7\n    cout << maxOf(1.5, 2.3);  // 2.3\n}",
       "quiz": [
         {
           "question": "מה [&] ב-capture list?",
           "options": ["לא ללכוד כלום", "ללכוד הכל by value", "ללכוד הכל by reference", "ללכוד רק &-variables"],
           "correct": 2
+        },
+        {
+          "question": "מה הבעיה עם capture by reference למשתנה local?",
+          "options": ["אין בעיה", "dangling reference אם המשתנה יוצא מscope לפני Lambda call", "capture by ref יוצר עותק", "לא ניתן לscapture local"],
+          "correct": 1
+        },
+        {
+          "question": "mutable lambda מאפשר:",
+          "options": ["לשנות captured-by-reference variables", "לשנות את ה-local copy של captured-by-value variables", "שני הcapture modes", "לא לחזור ערך"],
+          "correct": 1
+        },
+        {
+          "question": "auto f = [](auto x) { return x*2; } — זה נקרא:",
+          "options": ["template lambda", "generic lambda (C++14)", "functor", "closure"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "השתמש ב-lambda עם count_if לספור כמה מספרים בvector גדולים מ-10.",
-        "solution": "#include <algorithm>\nvector<int> v={5,12,3,18,7,11};\nint cnt = count_if(v.begin(), v.end(), [](int x){ return x > 10; });\ncout << cnt; // 3"
+        "prompt": "השתמש ב-lambda עם: (1) count_if לספור מספרים > 10, (2) sort לממיין לפי ערך מוחלט, (3) transform להמיר strings ל-uppercase. השתמש ב-capture list כנדרש.",
+        "solution": "#include <algorithm>\n#include <cctype>\nvector<int> nums = {5,12,3,18,7,11,-8,15};\n\n// count > 10\nint cnt = count_if(nums.begin(), nums.end(),\n    [](int x){ return x > 10; });\ncout << \"Count > 10: \" << cnt; // 4\n\n// sort by absolute value\nsort(nums.begin(), nums.end(),\n    [](int a, int b){ return abs(a) < abs(b); });\nfor (int x : nums) cout << x << \" \";\n// 3 5 7 -8 11 12 15 18\n\n// transform strings to uppercase\nvector<string> words = {\"hello\", \"world\", \"cpp\"};\nvector<string> upper(words.size());\ntransform(words.begin(), words.end(), upper.begin(),\n    [](string s) {\n        for (char& c : s) c = toupper(c);\n        return s;\n    });\nfor (auto& w : upper) cout << w << \" \";"
       }
     },
     {
       "id": "11.1",
       "title": "STL Containers Summary",
-      "explanation": "סיכום containers עיקריים:<br><ul><li><code>vector</code> — מערך דינמי, O(1) random access</li><li><code>list</code> — linked list, O(1) insert/delete</li><li><code>map</code> — key-value, sorted by key, O(log n)</li><li><code>unordered_map</code> — hash map, O(1) average</li><li><code>set</code> — ערכים ייחודיים, sorted</li><li><code>queue</code> — FIFO</li><li><code>stack</code> — LIFO</li></ul>",
-      "code": "#include <map>\n#include <set>\n#include <queue>\n\nint main() {\n    // map\n    map<string,int> scores;\n    scores[\"Alice\"] = 95;\n    scores[\"Bob\"] = 87;\n    cout << scores[\"Alice\"]; // 95\n\n    // set — unique sorted values\n    set<int> unique = {3,1,4,1,5,9,2,6,5};\n    for(int x : unique) cout << x << \" \"; // 1 2 3 4 5 6 9\n\n    // queue\n    queue<string> q;\n    q.push(\"first\"); q.push(\"second\");\n    cout << q.front(); // first\n    q.pop();\n}",
+      "explanation": "סיכום containers עיקריים ב-STL — כל אחד מתאים לשימוש שונה:<ul><li><code>vector&lt;T&gt;</code> — מערך דינמי, O(1) random access, O(n) insert/delete אמצע</li><li><code>list&lt;T&gt;</code> — doubly linked list, O(1) insert/delete כל מקום, O(n) access</li><li><code>deque&lt;T&gt;</code> — double-ended queue, O(1) push/pop at both ends</li><li><code>map&lt;K,V&gt;</code> — key-value sorted, O(log n) לכל פעולה</li><li><code>unordered_map&lt;K,V&gt;</code> — hash map, O(1) average</li><li><code>set&lt;T&gt;</code> — ערכים ייחודיים sorted, O(log n)</li><li><code>queue&lt;T&gt;</code> — FIFO (push/pop/front)</li><li><code>stack&lt;T&gt;</code> — LIFO (push/pop/top)</li></ul><br>כלל בחירה: לרוב vector. אם צריך insert/delete מהיר בכל מקום — list. אם צריך key-value — map (sorted) או unordered_map (מהיר).",
+      "code": "// ── דוגמה 1: map ─────────────────────────────────────────\n#include <map>\nmap<string, int> scores;\nscores[\"Alice\"] = 95;\nscores[\"Bob\"]   = 87;\nscores[\"Carol\"] = 92;\n\n// iterate sorted by key\nfor (auto& [name, score] : scores)\n    cout << name << \": \" << score << endl;\n// Alice: 95, Bob: 87, Carol: 92 (sorted!)\n\n// find\nif (scores.count(\"Bob\"))\n    cout << \"Bob: \" << scores[\"Bob\"];\n\n// ── דוגמה 2: unordered_map (hash) ────────────────────────\n#include <unordered_map>\nunordered_map<string,int> freq;\nstring text = \"hello world hello cpp world cpp cpp\";\nfor (char c : text)\n    if (c != ' ') { /* word count done below */ }\n\n// word frequency\nistringstream iss(text);\nstring word;\nwhile (iss >> word) freq[word]++;\nfor (auto& [w,f] : freq) cout << w << \": \" << f << \"\\n\";\n\n// ── דוגמה 3: set ─────────────────────────────────────────\n#include <set>\nset<int> unique = {3,1,4,1,5,9,2,6,5};\nfor (int x : unique) cout << x << \" \"; // 1 2 3 4 5 6 9 (sorted, unique)\n\nset<string> seen;\nauto [it, inserted] = seen.insert(\"hello\");\ncout << inserted;  // 1 (was new)\nauto [it2, ins2] = seen.insert(\"hello\");\ncout << ins2;      // 0 (already existed)\n\n// ── דוגמה 4: queue / stack ────────────────────────────────\n#include <queue>\n#include <stack>\nqueue<string> q;\nq.push(\"first\"); q.push(\"second\"); q.push(\"third\");\nwhile (!q.empty()) {\n    cout << q.front() << \" \";\n    q.pop();\n} // first second third (FIFO)\n\nstack<int> s;\ns.push(1); s.push(2); s.push(3);\nwhile (!s.empty()) {\n    cout << s.top() << \" \";\n    s.pop();\n} // 3 2 1 (LIFO)",
       "quiz": [
         {
-          "question": "איזה container מתאים לאחסון זוגות key-value?",
-          "options": ["vector", "set", "map", "queue"],
+          "question": "איזה container מתאים לאחסון זוגות key-value עם O(1) average lookup?",
+          "options": ["vector", "map", "unordered_map", "set"],
           "correct": 2
+        },
+        {
+          "question": "מה ההבדל בין map ל-unordered_map?",
+          "options": ["map מהיר יותר", "map ממוין לפי key (O(log n)), unordered_map hash-based (O(1) avg)", "unordered_map לא תומך iteration", "אין הבדל"],
+          "correct": 1
+        },
+        {
+          "question": "איזה container מתאים ל-FIFO?",
+          "options": ["stack", "queue", "vector", "list"],
+          "correct": 1
+        },
+        {
+          "question": "set<int> s = {3,1,2,1,3} — כמה אלמנטים ב-s?",
+          "options": ["5", "3", "2", "1"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "כתוב תוכנית שסופרת את תדירות כל מילה בטקסט באמצעות map<string,int>.",
-        "solution": "#include <map>\n#include <sstream>\nmap<string,int> freq;\nstring text = \"hello world hello cpp world cpp cpp\";\nistringstream ss(text);\nstring word;\nwhile(ss >> word) freq[word]++;\nfor(auto& p : freq) cout << p.first << \": \" << p.second << \"\\n\";"
+        "prompt": "כתוב תוכנית שסופרת תדירות כל מילה בטקסט עם unordered_map. מצא המילה הנפוצה ביותר. הדפס רשימת המילות הייחודיות ממוינת עם set.",
+        "solution": "#include <map>\n#include <set>\n#include <unordered_map>\n#include <sstream>\nusing namespace std;\n\nint main() {\n    string text = \"hello world hello cpp world cpp cpp hello\";\n    unordered_map<string,int> freq;\n    istringstream ss(text);\n    string word;\n    while (ss >> word) freq[word]++;\n\n    // Find most frequent\n    string maxWord;\n    int maxFreq = 0;\n    for (auto& [w,f] : freq) {\n        if (f > maxFreq) { maxFreq = f; maxWord = w; }\n    }\n    cout << \"Most frequent: \" << maxWord << \" (\" << maxFreq << \")\\n\";\n    // hello (3)\n\n    // Unique words sorted\n    set<string> unique;\n    for (auto& [w,f] : freq) unique.insert(w);\n    for (auto& w : unique) cout << w << \" \";\n    // cpp hello world\n}"
       }
+    }
+  ],
+  "summary": "שבוע 11 מכסה lambdas ו-STL containers מתקדם. Lambda היא פונקציה אנונימית inline עם capture list ([], [=], [&], [x,&y]). STL containers: vector (random access), list (insert/delete O(1)), map (sorted key-value), unordered_map (hash), set (unique sorted), queue (FIFO), stack (LIFO). בחרו container לפי הפעולות הנפוצות.",
+  "weekQuiz": [
+    {
+      "question": "[threshold](int x){ return x > threshold; } — אם threshold הוא local variable, מה capture mode?",
+      "options": ["by reference", "by value (עותק של threshold)", "global", "שגיאה"],
+      "correct": 1
+    },
+    {
+      "question": "מה ה-complexity של map::find(key)?",
+      "options": ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
+      "correct": 1
+    },
+    {
+      "question": "vector vs list — מה עדיף לrandom access (a[i])?",
+      "options": ["list", "vector — O(1) vs O(n) ב-list", "שווה", "תלוי ב-size"],
+      "correct": 1
     }
   ]
 }

@@ -5,53 +5,106 @@
     {
       "id": "9.1",
       "title": "Template Functions",
-      "explanation": "<strong>Template function</strong> עובדת על כל טיפוס. הקומפיילר מייצר גרסה ספציפית לכל טיפוס שבו משתמשים.",
-      "code": "template<typename T>\nT maxOf(T a, T b) {\n    return (a > b) ? a : b;\n}\n\ntemplate<typename T>\nvoid printArray(T arr[], int n) {\n    for(int i=0; i<n; i++)\n        cout << arr[i] << \" \";\n    cout << endl;\n}\n\nint main() {\n    cout << maxOf(3, 7);        // int version\n    cout << maxOf(3.14, 2.72);  // double version\n    cout << maxOf('a', 'z');    // char version\n\n    int arr[] = {1,2,3};\n    printArray(arr, 3);\n}",
+      "explanation": "<strong>Template function</strong> עובדת על כל טיפוס שמוגדר ב-<code>template&lt;typename T&gt;</code>. הקומפיילר מייצר גרסה ספציפית לכל טיפוס שבו משתמשים (instantiation). זה מאפשר קוד DRY (Don't Repeat Yourself) — פונקציה אחת בדיה לכל הטיפוסים.<br><br>ניתן להגביל את ה-template עם <strong>concepts</strong> (C++20) כדי לאפשר רק טיפוסים מסוימים. ניתן גם ל-<strong>specialize</strong> template עבור טיפוס ספציפי.<br><br>חשוב: template code חייב להיות בheader file (לא .cpp נפרד) כי הקומפיילר צריך לראות את ה-template בזמן instantiation.",
+      "code": "// ── דוגמה 1: template function בסיסית ───────────────────\ntemplate<typename T>\nT maxOf(T a, T b) {\n    return (a > b) ? a : b;\n}\n\ntemplate<typename T>\nvoid mySwap(T& a, T& b) {\n    T temp = a; a = b; b = temp;\n}\n\nint main() {\n    cout << maxOf(3, 7);         // int: 7\n    cout << maxOf(3.14, 2.72);   // double: 3.14\n    cout << maxOf('a', 'z');     // char: z\n    cout << maxOf(string(\"hi\"), string(\"hello\")); // string: hi\n\n    int x = 1, y = 2;\n    mySwap(x, y);\n    cout << x << \" \" << y; // 2 1\n}\n\n// ── דוגמה 2: multiple template params ───────────────────\ntemplate<typename T, typename U>\nauto add(T a, U b) -> decltype(a + b) {\n    return a + b;\n}\n\nint main() {\n    cout << add(1, 2.5);    // 3.5 (int + double)\n    cout << add(1, 2);      // 3 (int + int)\n}\n\n// ── דוגמה 3: template specialization ────────────────────\ntemplate<typename T>\nvoid print(T val) {\n    cout << val;\n}\n\n// Specialization for bool\ntemplate<>\nvoid print<bool>(bool val) {\n    cout << (val ? \"true\" : \"false\"); // custom behavior for bool!\n}\n\nint main() {\n    print(42);       // 42\n    print(3.14);     // 3.14\n    print(true);     // true (specialized)\n    print(false);    // false (specialized)\n}\n\n// ── דוגמה 4: template with array ────────────────────────\ntemplate<typename T>\nvoid printArray(T arr[], int n) {\n    for (int i = 0; i < n; i++)\n        cout << arr[i] << \" \";\n    cout << endl;\n}\n\ntemplate<typename T, int N>  // non-type template param\nvoid printArr(T (&arr)[N]) { // deduces N automatically\n    for (int i = 0; i < N; i++)\n        cout << arr[i] << \" \";\n}",
       "quiz": [
         {
           "question": "מתי הקומפיילר מייצר את הקוד של template function?",
           "options": ["בהגדרה", "בזמן קישור (link)", "כשמשתמשים בה עם טיפוס מסוים", "אף פעם"],
           "correct": 2
+        },
+        {
+          "question": "למה template code חייב להיות ב-header file?",
+          "options": ["זה convention בלבד", "הקומפיילר צריך לראות הגדרה מלאה בזמן instantiation", "כי .cpp לא תומך ב-templates", "כי linker לא מבין templates"],
+          "correct": 1
+        },
+        {
+          "question": "template specialization מאפשר:",
+          "options": ["הגבלת טיפוסים", "התנהגות שונה לטיפוס ספציפי", "ירושה של templates", "מספר return types"],
+          "correct": 1
+        },
+        {
+          "question": "template<typename T, typename U> — כמה טיפוסים שונים ניתן להעביר?",
+          "options": ["1", "2 — T ו-U יכולים להיות שונים", "תמיד אותו טיפוס", "לא ניתן"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "כתוב template function swap שמחליפה שני ערכים (כל טיפוס).",
-        "solution": "template<typename T>\nvoid mySwap(T& a, T& b) {\n    T tmp = a; a = b; b = tmp;\n}\nint main() {\n    int x=1, y=2; mySwap(x,y); cout<<x<<\" \"<<y; // 2 1\n}"
+        "prompt": "כתוב template functions: (1) sum(arr, n) שמחשבת סכום מערך, (2) contains(arr, n, val) שמחזירה true אם val קיים במערך, (3) minOf(a,b,c) שמחזירה המינימום מ-3 ערכים.",
+        "solution": "template<typename T>\nT sum(T arr[], int n) {\n    T total = T(); // default-initialize (0 for numbers)\n    for (int i = 0; i < n; i++) total += arr[i];\n    return total;\n}\n\ntemplate<typename T>\nbool contains(T arr[], int n, T val) {\n    for (int i = 0; i < n; i++)\n        if (arr[i] == val) return true;\n    return false;\n}\n\ntemplate<typename T>\nT minOf(T a, T b, T c) {\n    return a < b ? (a < c ? a : c) : (b < c ? b : c);\n}\n\nint main() {\n    int arr[] = {3, 1, 4, 1, 5};\n    cout << sum(arr, 5);           // 14\n    cout << contains(arr, 5, 4);   // 1\n    cout << minOf(5, 3, 7);        // 3\n    cout << minOf(2.1, 1.5, 3.7);  // 1.5\n}"
       }
     },
     {
       "id": "9.3",
       "title": "Template Classes",
-      "explanation": "גם מחלקות יכולות להיות generic. שימושי למבני נתונים כמו Stack, Queue, Pair.",
-      "code": "template<typename T>\nclass Stack {\n    T data[100];\n    int top = -1;\npublic:\n    void push(T val) { data[++top] = val; }\n    T pop() { return data[top--]; }\n    T peek() const { return data[top]; }\n    bool empty() const { return top == -1; }\n};\n\nint main() {\n    Stack<int> si;\n    si.push(1); si.push(2); si.push(3);\n    cout << si.pop(); // 3\n\n    Stack<string> ss;\n    ss.push(\"hello\");\n    cout << ss.peek(); // hello\n}",
+      "explanation": "גם מחלקות יכולות להיות generic — template class עובדת עם כל טיפוס. זה הבסיס לmבני נתונים כמו <code>vector&lt;T&gt;</code>, <code>stack&lt;T&gt;</code>, <code>pair&lt;T,U&gt;</code>.<br><br>כשמגדירים methods מחוץ למחלקה, צריך לחזור על ה-template declaration: <code>template&lt;typename T&gt; void Stack&lt;T&gt;::push(T val)</code>.<br><br>ניתן להוסיף <strong>default template arguments</strong>: <code>template&lt;typename T, int MaxSize=100&gt;</code>. וניתן לעשות specialization גם לmחלקות שלמות.",
+      "code": "// ── דוגמה 1: Stack template ──────────────────────────────\ntemplate<typename T, int MaxSize = 100>\nclass Stack {\n    T data[MaxSize];\n    int top = -1;\npublic:\n    void push(T val) {\n        if (top >= MaxSize-1) throw overflow_error(\"Stack full\");\n        data[++top] = val;\n    }\n    T pop() {\n        if (top < 0) throw underflow_error(\"Stack empty\");\n        return data[top--];\n    }\n    T peek()         const { return data[top]; }\n    bool empty()     const { return top == -1; }\n    int  size()      const { return top + 1; }\n};\n\nint main() {\n    Stack<int>    si;\n    si.push(1); si.push(2); si.push(3);\n    cout << si.pop(); // 3\n    cout << si.size(); // 2\n\n    Stack<string> ss;\n    ss.push(\"hello\"); ss.push(\"world\");\n    cout << ss.peek(); // world\n\n    Stack<double, 10> small; // custom max size\n}\n\n// ── דוגמה 2: Pair template ───────────────────────────────\ntemplate<typename T, typename U>\nclass Pair {\npublic:\n    T first;\n    U second;\n    Pair(T f, U s) : first(f), second(s) {}\n    void print() {\n        cout << \"(\" << first << \", \" << second << \")\";\n    }\n};\n\nint main() {\n    Pair<string, int>    p1(\"age\", 30);\n    Pair<double, double> p2(3.14, 2.72);\n    p1.print(); // (age, 30)\n    p2.print(); // (3.14, 2.72)\n}",
       "quiz": [
         {
           "question": "מה ה-syntax ליצירת אובייקט מ-Stack<int>?",
           "options": ["Stack s(int)", "Stack<int> s", "int Stack s", "Stack s<int>"],
           "correct": 1
+        },
+        {
+          "question": "מה default template argument מאפשר?",
+          "options": ["ביטול template", "ערך ברירת מחדל לפרמטר template — ניתן לא לציין", "override", "specialization"],
+          "correct": 1
+        },
+        {
+          "question": "Stack<int, 50> s — מה 50 מייצג?",
+          "options": ["גודל כל element", "MaxSize — מספר מרבי של אלמנטים", "מספר ה-push calls", "אין משמעות"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "הוסף ל-Stack template פונקציה size() שמחזירה את מספר האלמנטים.",
-        "solution": "int size() const { return top + 1; }"
+        "prompt": "הוסף ל-Stack template פונקציות: (1) size() שמחזירה מספר אלמנטים, (2) clear() שמרוקנת, (3) toVector() שמחזירה vector<T> עם כל האלמנטים (מלמטה למעלה).",
+        "solution": "int size() const { return top + 1; }\n\nvoid clear() { top = -1; }\n\nvector<T> toVector() const {\n    vector<T> result;\n    for (int i = 0; i <= top; i++)\n        result.push_back(data[i]);\n    return result;\n}\n\nint main() {\n    Stack<int> s;\n    s.push(10); s.push(20); s.push(30);\n    cout << s.size(); // 3\n    auto v = s.toVector();\n    for (int x : v) cout << x << \" \"; // 10 20 30\n    s.clear();\n    cout << s.empty(); // 1\n}"
       }
     },
     {
       "id": "9.4",
       "title": "Inheriting Template Classes",
-      "explanation": "ניתן לרשת ממחלקת template. צריך לציין את הפרמטר כשיורשים.",
-      "code": "template<typename T>\nclass Container {\nprotected:\n    T items[100];\n    int count = 0;\npublic:\n    void add(T item) { items[count++] = item; }\n    int size() const { return count; }\n};\n\ntemplate<typename T>\nclass SortedContainer : public Container<T> {\npublic:\n    void addSorted(T item) {\n        int i = this->count;\n        while (i > 0 && this->items[i-1] > item) {\n            this->items[i] = this->items[i-1];\n            i--;\n        }\n        this->items[i] = item;\n        this->count++;\n    }\n};",
+      "explanation": "ניתן לרשת ממחלקת template. צריך לציין את ה-type parameter: <code>class Derived : public Base&lt;T&gt;</code>. בתוך Derived, גישה לשדות Base עם <code>this-&gt;</code> (כי הקומפיילר לא מסתכל ב-dependent scope אוטומטית).<br><br>נוכל גם ליצור Derived שהוא עצמו template, או Derived ספציפי מ-Base template ספציפי (<code>class IntStack : public Stack&lt;int&gt;</code>).",
+      "code": "// ── דוגמה 1: template Derived מ-template Base ────────────\ntemplate<typename T>\nclass Container {\nprotected:\n    T items[100];\n    int count = 0;\npublic:\n    void add(T item) { items[count++] = item; }\n    int  size() const { return count; }\n    T&   get(int i)   { return items[i]; }\n};\n\ntemplate<typename T>\nclass SortedContainer : public Container<T> {\npublic:\n    void addSorted(T item) {\n        int i = this->count; // 'this->' needed for dependent name!\n        while (i > 0 && this->items[i-1] > item) {\n            this->items[i] = this->items[i-1];\n            i--;\n        }\n        this->items[i] = item;\n        this->count++;\n    }\n    void print() {\n        for (int i = 0; i < this->count; i++)\n            cout << this->items[i] << \" \";\n    }\n};\n\nint main() {\n    SortedContainer<int> sc;\n    sc.addSorted(5);\n    sc.addSorted(3);\n    sc.addSorted(7);\n    sc.addSorted(1);\n    sc.print(); // 1 3 5 7 (sorted!)\n}\n\n// ── דוגמה 2: specific Derived ────────────────────────────\nclass IntStack : public Stack<int> {\npublic:\n    int sum() const {\n        int s = 0;\n        // iterate through base elements\n        for (int i = 0; i < size(); i++)\n            s += /* need access to items */ 0;\n        return s;\n    }\n    void pushAll(initializer_list<int> vals) {\n        for (int v : vals) push(v);\n    }\n};",
       "quiz": [
         {
           "question": "כשיורשים מ-Container<T>, מה ה-syntax הנכון?",
           "options": ["class D : public Container", "class D<T> : public Container<T>", "class D : Container<T>", "template class D extends Container"],
           "correct": 1
+        },
+        {
+          "question": "למה צריך this-> לגשת לשדות Base בtemplate Derived?",
+          "options": ["תמיד צריך this->", "כי dependent names לא מחפשים ב-Base scope אוטומטית", "כי private", "כי protected"],
+          "correct": 1
+        },
+        {
+          "question": "class IntStack : public Stack<int> — מה IntStack?",
+          "options": ["template class", "non-template Derived מ-template Base ספציפי", "specialization", "abstract"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "צור MinStack<T> שיורש מ-Stack<T> ומוסיף min() שמחזיר את המינימום.",
-        "solution": "template<typename T>\nclass MinStack : public Stack<T> {\n    Stack<T> minStack;\npublic:\n    void push(T val) {\n        Stack<T>::push(val);\n        if(minStack.empty() || val <= minStack.peek())\n            minStack.push(val);\n    }\n    T min() { return minStack.peek(); }\n};"
+        "prompt": "צור MinStack<T> שיורש מ-Stack<T> ומוסיף min() שמחזיר את המינימום בO(1). ממש עם secondary stack שעוקב אחרי minimums.",
+        "solution": "template<typename T>\nclass MinStack : public Stack<T> {\n    Stack<T> minStack;\npublic:\n    void push(T val) {\n        Stack<T>::push(val);\n        if (minStack.empty() || val <= minStack.peek())\n            minStack.push(val);\n    }\n    T pop() {\n        T val = Stack<T>::pop();\n        if (val == minStack.peek())\n            minStack.pop();\n        return val;\n    }\n    T min() const {\n        if (minStack.empty()) throw underflow_error(\"Empty\");\n        return minStack.peek();\n    }\n};\n\nint main() {\n    MinStack<int> ms;\n    ms.push(5); ms.push(3); ms.push(7); ms.push(2);\n    cout << ms.min();  // 2\n    ms.pop();          // remove 2\n    cout << ms.min();  // 3\n    ms.pop();          // remove 7\n    cout << ms.min();  // 3\n}"
       }
+    }
+  ],
+  "summary": "שבוע 9 מכסה templates — תכנות גנרי. Template functions מאפשרות פונקציה אחת לכל הטיפוסים, הקומפיילר מייצר version ספציפית בזמן שימוש. Template classes הן מבני נתונים גנריים כמו Stack<T>. ניתן לspecialize templates לטיפוסים ספציפיים. בירושה מ-template class, משתמשים ב-this-> לגישה לשדות Base.",
+  "weekQuiz": [
+    {
+      "question": "template<typename T> T f(T a, T b) — האם ניתן לקרוא ל-f(1, 2.5)?",
+      "options": ["כן", "לא — T חייב להיות אותו טיפוס עבור שני הפרמטרים", "כן עם cast", "רק עם explicit template arg"],
+      "correct": 1
+    },
+    {
+      "question": "מדוע template code בdיפוס נמצא בheader (.h) ולא ב-.cpp?",
+      "options": ["convention בלבד", "הקומפיילר צריך לראות הגדרה מלאה בזמן instantiation", ".cpp לא תומך", "linker limitation"],
+      "correct": 1
+    },
+    {
+      "question": "Stack<int, 50> vs Stack<int, 100> — האם אלה אותו טיפוס?",
+      "options": ["כן", "לא — non-type params שונים יוצרים טיפוסים שונים", "כן אם מועברים אותם ערכים", "תלוי בקומפיילר"],
+      "correct": 1
     }
   ]
 }

@@ -5,70 +5,143 @@
     {
       "id": "6.1",
       "title": "Polymorphism",
-      "explanation": "<strong>פולימורפיזם</strong> = אותה קריאה מתנהגת אחרת בהתאם לטיפוס האמיתי של האובייקט. זה מאפשר לכתוב קוד גנרי שעובד על כל ה-derived classes.",
-      "code": "class Shape {\npublic:\n    virtual double area() = 0; // pure virtual\n    void print() { cout << \"Area: \" << area() << endl; }\n};\n\nclass Circle : public Shape {\n    double r;\npublic:\n    Circle(double r) : r(r) {}\n    double area() override { return 3.14159 * r * r; }\n};\n\nclass Rect : public Shape {\n    double w, h;\npublic:\n    Rect(double w, double h) : w(w), h(h) {}\n    double area() override { return w * h; }\n};\n\nint main() {\n    Shape* shapes[] = { new Circle(3), new Rect(4, 5) };\n    for (auto s : shapes) s->print(); // polymorphic!\n}",
+      "explanation": "<strong>פולימורפיזם</strong> (Polymorphism) = אותה קריאה מתנהגת אחרת בהתאם לטיפוס האמיתי של האובייקט. זה מאפשר לכתוב קוד גנרי שעובד על כל ה-derived classes.<br><br>אנלוגיה: פקודת 'draw()' לכל shape — Circle ידע לצייר עצמו כעיגול, Rectangle כמלבן, Triangle כמשולש — אותה פקודה, התנהגות שונה.<br><br>פולימורפיזם מושג דרך: <strong>virtual functions</strong> (dynamic/runtime polymorphism) או templates (compile-time polymorphism). בשבוע זה מתמקדים ב-virtual functions.",
+      "code": "// ── דוגמה 1: Shape hierarchy ─────────────────────────────\nclass Shape {\npublic:\n    virtual double area()      const = 0; // pure virtual\n    virtual double perimeter() const = 0; // pure virtual\n    virtual string name()      const = 0;\n    virtual ~Shape() {}  // always virtual!\n    void print() {\n        cout << name() << \": area=\" << area()\n             << \" perimeter=\" << perimeter() << endl;\n    }\n};\n\nclass Circle : public Shape {\n    double r;\npublic:\n    Circle(double r) : r(r) {}\n    double area()      const override { return 3.14159 * r * r; }\n    double perimeter() const override { return 2 * 3.14159 * r; }\n    string name()      const override { return \"Circle\"; }\n};\n\nclass Rect : public Shape {\n    double w, h;\npublic:\n    Rect(double w, double h) : w(w), h(h) {}\n    double area()      const override { return w * h; }\n    double perimeter() const override { return 2*(w+h); }\n    string name()      const override { return \"Rect\"; }\n};\n\nint main() {\n    vector<Shape*> shapes = { new Circle(3), new Rect(4,5) };\n    for (auto s : shapes) s->print(); // polymorphic!\n    for (auto s : shapes) delete s;\n}\n\n// ── דוגמה 2: polymorphism עם smart pointers ───────────────\n#include <memory>\nvector<unique_ptr<Shape>> shapes;\nshapes.push_back(make_unique<Circle>(5));\nshapes.push_back(make_unique<Rect>(3, 4));\ndouble totalArea = 0;\nfor (auto& s : shapes)\n    totalArea += s->area(); // polymorphic, no delete needed",
       "quiz": [
         {
           "question": "מה מאפשר dynamic binding?",
           "options": ["static", "const", "virtual", "friend"],
           "correct": 2
+        },
+        {
+          "question": "מה pure virtual function?",
+          "options": ["פונקציה עם = 0", "פונקציה ריקה", "פונקציה static", "פונקציה const"],
+          "correct": 0
+        },
+        {
+          "question": "למה משתמשים ב-pointer/reference לShape כדי לקבל polymorphism?",
+          "options": ["ביצועים", "כי object slicing יגרם בהשמה ישירה", "אין אפשרות אחרת", "כי pointer יותר בטוח"],
+          "correct": 1
+        },
+        {
+          "question": "מה object slicing?",
+          "options": ["העתקה של pointer", "כשמשימים Derived ל-Base by value, חלק Derived נחתך", "virtual function call", "שגיאת זיכרון"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "הוסף Triangle עם base ו-height ל-Shape hierarchy. ממש area().",
-        "solution": "class Triangle : public Shape {\n    double base, height;\npublic:\n    Triangle(double b, double h) : base(b), height(h) {}\n    double area() override { return 0.5 * base * height; }\n};"
+        "prompt": "הוסף Triangle עם base ו-height ל-Shape hierarchy. ממש area() ו-perimeter() (hint: hypotenuse = sqrt(base²+height²)). בדוק polymorphism עם vector<Shape*>.",
+        "solution": "class Triangle : public Shape {\n    double base, height;\npublic:\n    Triangle(double b, double h) : base(b), height(h) {}\n    double area()      const override { return 0.5 * base * height; }\n    double perimeter() const override {\n        double hyp = sqrt(base*base + height*height);\n        return base + height + hyp;\n    }\n    string name() const override { return \"Triangle\"; }\n};\n\nint main() {\n    vector<Shape*> shapes = {\n        new Circle(3), new Rect(4,5), new Triangle(3,4)\n    };\n    for (auto s : shapes) s->print();\n    for (auto s : shapes) delete s;\n}"
       }
     },
     {
       "id": "6.2",
       "title": "Dynamic Binding עם virtual",
-      "explanation": "עם <code>virtual</code>, הפונקציה הנקראת נקבעת ב-<strong>runtime</strong> לפי הטיפוס האמיתי (dynamic binding). בלי virtual — static binding לפי טיפוס המצביע.",
-      "code": "class Animal {\npublic:\n    virtual void speak() { cout << \"...\"; } // virtual!\n    virtual ~Animal() {} // always virtual destructor in base!\n};\nclass Dog : public Animal {\npublic:\n    void speak() override { cout << \"Woof!\"; }\n};\nclass Cat : public Animal {\npublic:\n    void speak() override { cout << \"Meow!\"; }\n};\nint main() {\n    Animal* a = new Dog();\n    a->speak(); // Woof! (dynamic binding)\n    delete a;\n}",
+      "explanation": "עם <code>virtual</code>, הפונקציה הנקראת נקבעת ב-<strong>runtime</strong> לפי הטיפוס האמיתי של האובייקט (dynamic binding). בלי virtual — נקבעת ב-compile time לפי טיפוס המשתנה/pointer (static binding).<br><br><code>override</code> keyword (C++11) מאפשר לקומפיילר לאמת שאכן דורסים virtual function — מונע bugs מ-typos.<br><br><strong>Virtual destructor חובה!</strong> כשמוחקים Derived דרך Base*, ללא virtual destructor, רק ה-Base destructor נקרא — זה memory leak. תמיד הוסיפו <code>virtual ~Base() {}</code> לכל base class עם virtual functions.",
+      "code": "// ── דוגמה 1: static vs dynamic binding ──────────────────\nclass Animal {\npublic:\n    void speakStatic() { cout << \"Animal\"; } // no virtual\n    virtual void speakDynamic() { cout << \"Animal\"; } // virtual\n    virtual ~Animal() {}\n};\nclass Dog : public Animal {\npublic:\n    void speakStatic()   { cout << \"Woof (static)\"; }\n    void speakDynamic() override { cout << \"Woof!\"; }\n    ~Dog() { cout << \"Dog dtor\" << endl; }\n};\n\nint main() {\n    Animal* a = new Dog();\n    a->speakStatic();   // Animal (static binding!)\n    a->speakDynamic();  // Woof! (dynamic binding)\n    delete a;           // calls Dog dtor, then Animal dtor (virtual!)\n}\n\n// ── דוגמה 2: virtual ו-override כ-best practice ──────────\nclass Base {\npublic:\n    virtual void process(int x) { cout << \"Base: \" << x; }\n    virtual ~Base() {}\n};\n\nclass Derived : public Base {\npublic:\n    void process(int x) override { // 'override' verifies it's virtual\n        cout << \"Derived: \" << x*2;\n    }\n    // void processs(int x) override {} // ERROR: typo caught!\n};\n\n// ── דוגמה 3: final keyword ───────────────────────────────\nclass Sealed final : public Base { // can't be inherited!\npublic:\n    void process(int x) override final { // can't be overridden!\n        cout << \"Sealed: \" << x;\n    }\n};",
       "quiz": [
         {
           "question": "למה Base class צריכה virtual destructor?",
           "options": ["ביצועים", "למנוע memory leak כשמוחקים Derived דרך Base*", "חובת סינטקס", "לא צריך"],
           "correct": 1
+        },
+        {
+          "question": "מה override keyword עושה?",
+          "options": ["כופה dynamic binding", "מאפשר לקומפיילר לאמת שדורסים virtual function", "מסמן כ-abstract", "מונע further overriding"],
+          "correct": 1
+        },
+        {
+          "question": "Animal* a = new Dog(); a->speak(); — עם virtual מה נקרא?",
+          "options": ["Animal::speak תמיד", "Dog::speak (runtime type)", "שגיאה", "תלוי בקומפיילר"],
+          "correct": 1
+        },
+        {
+          "question": "מה final keyword עושה?",
+          "options": ["מוחק פונקציה", "מונע override נוסף / מונע ירושה ממחלקה", "כמו const", "מסמן destructor"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "הוסף virtual destructor ל-Animal ובדוק שה-Dog destructor נקרא כשמוחקים Animal*.",
-        "solution": "class Animal { public: virtual ~Animal(){cout<<\"Animal dtor\";} };\nclass Dog:public Animal { public: ~Dog(){cout<<\"Dog dtor\";} };\nint main(){ Animal* a=new Dog(); delete a; } // Dog dtor, then Animal dtor"
+        "prompt": "הוסף virtual destructor ל-Animal ובדוק שה-Dog destructor נקרא כשמוחקים Animal*. הוסף גם Cat עם destructor. בדוק שניהם.",
+        "solution": "class Animal {\npublic:\n    virtual ~Animal() { cout << \"Animal dtor\" << endl; }\n    virtual void speak() = 0;\n};\nclass Dog : public Animal {\npublic:\n    void speak() override { cout << \"Woof!\" << endl; }\n    ~Dog() { cout << \"Dog dtor\" << endl; }\n};\nclass Cat : public Animal {\npublic:\n    void speak() override { cout << \"Meow!\" << endl; }\n    ~Cat() { cout << \"Cat dtor\" << endl; }\n};\n\nint main() {\n    Animal* a = new Dog();\n    a->speak();  // Woof!\n    delete a;    // Dog dtor, then Animal dtor\n\n    Animal* b = new Cat();\n    b->speak();  // Meow!\n    delete b;    // Cat dtor, then Animal dtor\n}"
       }
     },
     {
       "id": "6.5",
       "title": "Abstract Classes",
-      "explanation": "מחלקה עם לפחות פונקציה וירטואלית טהורה (<code>= 0</code>) היא <strong>abstract</strong> — לא ניתן ליצור ממנה אובייקט. היא מגדירה interface שכל derived חייבים לממש.",
-      "code": "class IShape { // interface convention: prefix I\npublic:\n    virtual double area() const = 0;      // pure virtual\n    virtual double perimeter() const = 0; // pure virtual\n    virtual ~IShape() {}\n};\n\n// Can't do: IShape s; // ERROR!\n\nclass Square : public IShape {\n    double side;\npublic:\n    Square(double s) : side(s) {}\n    double area() const override { return side * side; }\n    double perimeter() const override { return 4 * side; }\n};",
+      "explanation": "מחלקה עם לפחות פונקציה וירטואלית טהורה (<code>= 0</code>) היא <strong>abstract</strong> — לא ניתן ליצור ממנה אובייקט ישירות. היא מגדירה <strong>interface/contract</strong> שכל derived חייב לממש.<br><br>Abstract class שימושית כ: (1) interface — כל derived מחייב לממש מתודות מסוימות; (2) base class עם הגדרות חלקיות — חלק מממש, חלק abstract.<br><br>כינוי נהוג: interface class שמתחיל ב-I (כמו <code>IDrawable</code>). Derived שלא ממש את כל ה-pure virtual functions גם היא abstract.",
+      "code": "// ── דוגמה 1: abstract class כ-interface ─────────────────\nclass IShape { // convention: prefix I for interface\npublic:\n    virtual double area()      const = 0;\n    virtual double perimeter() const = 0;\n    virtual void   draw()      const = 0;\n    virtual ~IShape() {}\n};\n\n// IShape s; // ERROR: cannot instantiate abstract class!\n\nclass Square : public IShape {\n    double side;\npublic:\n    Square(double s) : side(s) {}\n    double area()      const override { return side * side; }\n    double perimeter() const override { return 4 * side; }\n    void   draw()      const override {\n        cout << \"Drawing Square(\" << side << \")\";\n    }\n};\n\n// ── דוגמה 2: partial implementation ─────────────────────\nclass Logger { // abstract base\npublic:\n    virtual void log(string msg) = 0;\n    void info(string msg)  { log(\"[INFO] \" + msg); } // uses log\n    void error(string msg) { log(\"[ERROR] \" + msg); }\n    virtual ~Logger() {}\n};\n\nclass ConsoleLogger : public Logger {\npublic:\n    void log(string msg) override { cout << msg << endl; }\n};\n\nclass FileLogger : public Logger {\n    ofstream file;\npublic:\n    FileLogger(string fname) : file(fname) {}\n    void log(string msg) override { file << msg << endl; }\n};\n\n// ── דוגמה 3: multiple interfaces ─────────────────────────\nclass ISerializable {\npublic:\n    virtual string serialize() const = 0;\n    virtual void deserialize(string data) = 0;\n};\nclass IPrintable {\npublic:\n    virtual void print() const = 0;\n};\n\nclass Document : public ISerializable, public IPrintable {\n    string content;\npublic:\n    Document(string c) : content(c) {}\n    string serialize() const override { return content; }\n    void deserialize(string data) override { content = data; }\n    void print() const override { cout << content; }\n};",
       "quiz": [
         {
           "question": "מה מגדיר abstract class?",
           "options": ["שדה private", "ירושה", "לפחות פונקציה וירטואלית טהורה (=0)", "keyword abstract"],
           "correct": 2
+        },
+        {
+          "question": "Derived שלא מממש pure virtual function:",
+          "options": ["שגיאת קומפיילציה", "גם הוא abstract ולא ניתן ליצירה", "ממש בלי שגיאה", "ממשה ריק אוטומטית"],
+          "correct": 1
+        },
+        {
+          "question": "מה ניתן לעשות עם abstract class?",
+          "options": ["ליצור אובייקט ישיר", "להשתמש כ-Base class ולקרוא לו דרך pointer/reference", "לקרוא ל-pure virtual ישירות", "אי אפשר לרשת ממנו"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "צור interface IPrintable עם pure virtual print(). ממש אותו ב-Invoice.",
-        "solution": "class IPrintable { public: virtual void print() const = 0; virtual ~IPrintable(){} };\nclass Invoice : public IPrintable {\n    double amount;\npublic:\n    Invoice(double a): amount(a){}\n    void print() const override { cout << \"Invoice: $\" << amount; }\n};"
+        "prompt": "צור interface IPrintable עם pure virtual print(). צור interface ISaveable עם pure virtual save(string filename). ממש אותם ב-Invoice שמדפיס ושומר לקובץ.",
+        "solution": "#include <fstream>\nclass IPrintable {\npublic:\n    virtual void print() const = 0;\n    virtual ~IPrintable() {}\n};\nclass ISaveable {\npublic:\n    virtual void save(string filename) const = 0;\n    virtual ~ISaveable() {}\n};\n\nclass Invoice : public IPrintable, public ISaveable {\n    string client;\n    double amount;\npublic:\n    Invoice(string c, double a) : client(c), amount(a) {}\n    void print() const override {\n        cout << \"Invoice: \" << client << \" $\" << amount;\n    }\n    void save(string filename) const override {\n        ofstream f(filename);\n        f << client << \",\" << amount;\n    }\n};\n\nint main() {\n    Invoice inv(\"ACME Corp\", 1500.0);\n    inv.print();\n    inv.save(\"invoice.csv\");\n}"
       }
     },
     {
       "id": "6.6",
       "title": "Virtual Function Tables (vtable)",
-      "explanation": "כל מחלקה עם virtual functions מקבלת <strong>vtable</strong> — טבלת מצביעים לפונקציות. כל אובייקט מכיל <strong>vptr</strong> שמצביע לטבלה הנכונה. Dynamic binding = lookup בטבלה ב-runtime.",
-      "code": "// Conceptually, the compiler generates:\n// Animal vtable: [ &Animal::speak, &Animal::~Animal ]\n// Dog vtable:    [ &Dog::speak, &Dog::~Dog ]\n\n// When you call:\n// Animal* a = new Dog();\n// a->speak();\n// 1. Follow a->vptr to Dog's vtable\n// 2. Call Dog::speak\n\n// Each object has a hidden vptr field:\n// sizeof(Dog) > sizeof(Dog_without_virtual) by pointer size",
+      "explanation": "כל מחלקה עם virtual functions מקבלת <strong>vtable</strong> — טבלת מצביעים לפונקציות הוירטואליות שלה. כל <em>אובייקט</em> מכיל <strong>vptr</strong> (virtual pointer) — מצביע לטבלה הנכונה. Dynamic binding = lookup בטבלה ב-runtime.<br><br>תהליך: <code>a->speak()</code> → עקוב אחרי vptr → מצא vtable → מצא כתובת speak() בטבלה → קרא לה. זה עולה 2 dereferences.<br><br>השלכות: (1) כל אובייקט גדל בגודל pointer (8 bytes ב-64bit); (2) dynamic binding מעט איטי מ-static; (3) virtual functions לא ניתנות ל-inlining. בפועל, overhead זניח ברוב התוכניות.",
+      "code": "// ── דוגמה 1: vtable conceptually ────────────────────────\n// Compiler generates something like:\n//\n// Animal vtable:\n//   [0] -> Animal::speak\n//   [1] -> Animal::~Animal\n//\n// Dog vtable:\n//   [0] -> Dog::speak   (overrides Animal::speak)\n//   [1] -> Dog::~Dog\n//\n// Each Animal/Dog object has a hidden vptr:\n// Animal a; // { vptr -> Animal vtable, ... }\n// Dog d;    // { vptr -> Dog vtable, name, breed, ... }\n\n// ── דוגמה 2: sizeof shows vptr overhead ─────────────────\nclass NoVirtual { int x; };\nclass WithVirtual { int x; virtual void f(){} };\n\nint main() {\n    cout << sizeof(NoVirtual);   // 4 (just int)\n    cout << sizeof(WithVirtual); // 16 (int + vptr + padding)\n}\n\n// ── דוגמה 3: dynamic_cast ────────────────────────────────\n#include <typeinfo>\n\nclass Base { public: virtual ~Base(){} };\nclass Derived : public Base {\npublic:\n    void derivedMethod() { cout << \"Derived method!\"; }\n};\n\nint main() {\n    Base* b = new Derived();\n    // Try to cast to Derived*\n    Derived* d = dynamic_cast<Derived*>(b);\n    if (d) {\n        d->derivedMethod(); // safe — we verified the type\n    }\n    // typeid\n    cout << typeid(*b).name(); // \"Derived\" at runtime\n    delete b;\n}",
       "quiz": [
         {
           "question": "מה זה vptr?",
           "options": ["virtual pointer — מצביע ל-vtable של האובייקט", "שם לפרמטר וירטואלי", "pointer לפונקציה גלובלית", "מצביע ל-Base class"],
           "correct": 0
+        },
+        {
+          "question": "כמה vptr יש לכל אובייקט עם virtual functions?",
+          "options": ["0", "1 (מצביע ל-vtable של המחלקה שלו)", "1 לכל virtual function", "1 לכל base class"],
+          "correct": 1
+        },
+        {
+          "question": "מדוע dynamic binding איטי יותר מ-static binding?",
+          "options": ["כי הפונקציה גדולה יותר", "כי דורש 2 dereferences בזמן ריצה (vptr→vtable→function)", "כי יש exception handling", "אין הבדל"],
+          "correct": 1
+        },
+        {
+          "question": "מה dynamic_cast עושה?",
+          "options": ["cast ללא בדיקה", "cast בטוח עם בדיקת type ב-runtime — מחזיר nullptr אם נכשל", "כמו static_cast", "convert ל-void*"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "הסבר: למה dynamic binding אטי יותר מ-static binding?",
-        "solution": "// כי dynamic binding דורש lookup בטבלה (vptr -> vtable -> function pointer)\n// בזמן ריצה, בעוד static binding קובע את הפונקציה בזמן קומפיילציה."
+        "prompt": "הסבר: למה dynamic binding איטי יותר מ-static binding? השתמש ב-dynamic_cast כדי לבדוק אם Animal* מצביע ל-Dog. אם כן — קרא לפונקציה ספציפית ל-Dog.",
+        "solution": "// Dynamic binding: 2 dereferences (vptr -> vtable -> function ptr)\n// Static binding: הכתובת קבועה בזמן קומפיילציה — מהיר יותר\n\nclass Animal { public: virtual ~Animal() {} };\nclass Dog : public Animal {\npublic:\n    void fetch() { cout << \"Fetching!\" << endl; }\n};\nclass Cat : public Animal {};\n\nint main() {\n    Animal* a = new Dog();\n    Dog* d = dynamic_cast<Dog*>(a);\n    if (d) {\n        d->fetch(); // safe — confirmed it's a Dog\n    } else {\n        cout << \"Not a Dog!\";\n    }\n\n    Animal* c = new Cat();\n    Dog* notDog = dynamic_cast<Dog*>(c);\n    cout << (notDog == nullptr); // 1 — nullptr for wrong type\n    delete a; delete c;\n}"
       }
+    }
+  ],
+  "summary": "שבוע 6 מכסה פולימורפיזם: virtual functions מאפשרות dynamic binding — הפונקציה הנקראת נקבעת ב-runtime לפי הטיפוס האמיתי. abstract class עם pure virtual functions מגדירה interface. vtable + vptr הם המנגנון מאחורי dynamic binding. virtual destructor חובה למניעת memory leak. override ו-final מספקים בטיחות נוספת.",
+  "weekQuiz": [
+    {
+      "question": "Animal* a = new Dog(); delete a; — מה קורה ללא virtual destructor?",
+      "options": ["הכל תקין", "רק Animal destructor נקרא — Dog destructor מדולג, memory leak", "Dog destructor נקרא", "שגיאת קומפיילציה"],
+      "correct": 1
+    },
+    {
+      "question": "מה override keyword מספק?",
+      "options": ["dynamic binding", "compile-time check שאכן מדרסים virtual function", "מהירות", "abstract"],
+      "correct": 1
+    },
+    {
+      "question": "pure virtual function (=0) בmחלקה Base — מה זה אומר על Base?",
+      "options": ["Base מהירה יותר", "Base היא abstract — לא ניתן ליצור ממנה אובייקט", "Base מחייבת friend", "Base לא ניתנת לירושה"],
+      "correct": 1
     }
   ]
 }

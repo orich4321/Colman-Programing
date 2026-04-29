@@ -5,53 +5,101 @@
     {
       "id": "7.1",
       "title": "Permissions and Inheritance",
-      "explanation": "Access specifiers בירושה קובעים מה ה-Derived חושף:<br><ul><li><code>public</code>: public→public, protected→protected</li><li><code>protected</code>: public→protected, protected→protected</li><li><code>private</code>: הכל הופך private</li></ul>",
-      "code": "class Base {\npublic:    int pub = 1;\nprotected: int pro = 2;\nprivate:   int pri = 3;\n};\n\nclass D_public    : public    Base {}; // pub=public,  pro=protected\nclass D_protected : protected Base {}; // pub=protected, pro=protected\nclass D_private   : private   Base {}; // pub=private, pro=private\n\nint main() {\n    D_public d;\n    cout << d.pub; // OK\n    // cout << d.pro; // ERROR — protected\n}",
+      "explanation": "Access specifiers בירושה קובעים מה ה-Derived חושף לעולם החיצוני. הם משפיעים על ה-<em>access level</em> שהדרייבד מציג, לא על מה שהדרייבד עצמו רואה.<br><br>חוקים:<ul><li><code>public</code> inheritance: public→public, protected→protected, private→לא נגיש</li><li><code>protected</code> inheritance: public→protected, protected→protected, private→לא נגיש</li><li><code>private</code> inheritance: הכל הופך private (implements-in-terms-of)</li></ul><br>הנפוץ ביותר הוא <code>public</code> — לירושה of interface. <code>private</code> inheritance מייצגת implement-in-terms-of (לא is-a) — לרוב עדיף composition.",
+      "code": "// ── דוגמה 1: השוואת access modes ────────────────────────\nclass Base {\npublic:    int pub = 1;\nprotected: int pro = 2;\nprivate:   int pri = 3; // never accessible in derived\n};\n\nclass D_public    : public    Base {}; // pub=public,  pro=protected\nclass D_protected : protected Base {}; // pub=prot,   pro=protected\nclass D_private   : private   Base {}; // pub=private, pro=private\n\nint main() {\n    D_public d1;\n    cout << d1.pub;   // OK — still public\n    // cout << d1.pro; // ERROR — protected\n\n    D_protected d2;\n    // cout << d2.pub; // ERROR — now protected\n\n    D_private d3;\n    // cout << d3.pub; // ERROR — now private\n}\n\n// ── דוגמה 2: restoring access ────────────────────────────\nclass Derived2 : private Base {\npublic:\n    using Base::pub; // restore pub to public in Derived2\n};\n\nint main() {\n    Derived2 d;\n    cout << d.pub; // OK — restored\n}\n\n// ── דוגמה 3: private inheritance as implement-in-terms-of\nclass Stack : private vector<int> { // NOT is-a! implements using vector\npublic:\n    void push(int x)   { push_back(x); }  // delegate\n    void pop()         { pop_back(); }\n    int  top() const   { return back(); }\n    bool empty() const { return vector<int>::empty(); }\n    // size(), at(), etc. are hidden — not part of Stack interface\n};",
       "quiz": [
         {
           "question": "בירושה protected, מה קורה לחברים public של Base?",
           "options": ["נשארים public", "הופכים protected", "הופכים private", "נמחקים"],
           "correct": 1
+        },
+        {
+          "question": "בירושה private, מה נגיש מחוץ ל-Derived?",
+          "options": ["כל public של Base", "protected של Base", "כלום — הכל private ב-Derived", "protected ו-public"],
+          "correct": 2
+        },
+        {
+          "question": "class Stack : private vector<int> — מה זה מייצג?",
+          "options": ["Stack is-a vector", "Stack implements-in-terms-of vector", "Stack מרחיב vector", "Stack מחליף vector"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "ממש D_private : private Base. האם ניתן לגשת ל-pub מחוץ ל-D_private?",
-        "solution": "class D_private : private Base {};\nint main() {\n    D_private d;\n    // cout << d.pub; // ERROR! pub is now private in D_private\n}"
+        "prompt": "ממש D_private : private Base. הסבר מדוע לא ניתן לגשת ל-pub מחוץ ל-D_private. הוסף using לשחזר גישה ל-pub.",
+        "solution": "class Base {\npublic:\n    int pub = 10;\nprotected:\n    int pro = 20;\n};\n\nclass D_private : private Base {\npublic:\n    using Base::pub; // restore access to pub\n    int getProtected() { return pro; } // accessible internally\n};\n\nint main() {\n    D_private d;\n    cout << d.pub;          // OK: restored with 'using'\n    cout << d.getProtected(); // OK: through public method\n    // Without 'using Base::pub', d.pub would be ERROR!\n}"
       }
     },
     {
       "id": "7.2",
       "title": "Multiple Inheritance",
-      "explanation": "C++ מאפשר לכיתה לרשת ממספר base classes. syntax: <code>class C : public A, public B</code>",
-      "code": "class Flyable {\npublic:\n    void fly() { cout << \"Flying!\"; }\n};\n\nclass Swimmable {\npublic:\n    void swim() { cout << \"Swimming!\"; }\n};\n\nclass Duck : public Flyable, public Swimmable {\npublic:\n    void quack() { cout << \"Quack!\"; }\n};\n\nint main() {\n    Duck d;\n    d.fly();   // from Flyable\n    d.swim();  // from Swimmable\n    d.quack(); // own method\n}",
+      "explanation": "C++ מאפשר לכיתה לרשת ממספר base classes. Syntax: <code>class C : public A, public B</code>. C מקבל את כל ה-members של A ו-B.<br><br>ירושה מרובה שימושית למימוש מספר interfaces (mixins). אנלוגיה: ברווז הוא גם Flyable וגם Swimmable — ירושה מרובה מאפשרת לממש זאת ישירות.<br><br>בעיות אפשריות: (1) name ambiguity — אם A ו-B מגדירות אותו שם, צריך לציין במפורש: <code>c.A::method()</code>; (2) diamond problem — נדון בנושא הבא.",
+      "code": "// ── דוגמה 1: multiple interface inheritance ──────────────\nclass Flyable {\npublic:\n    virtual void fly() { cout << \"Flying!\" << endl; }\n    virtual ~Flyable() {}\n};\n\nclass Swimmable {\npublic:\n    virtual void swim() { cout << \"Swimming!\" << endl; }\n    virtual ~Swimmable() {}\n};\n\nclass Walkable {\npublic:\n    virtual void walk() { cout << \"Walking!\" << endl; }\n    virtual ~Walkable() {}\n};\n\nclass Duck : public Flyable, public Swimmable, public Walkable {\npublic:\n    void quack() { cout << \"Quack!\" << endl; }\n    void fly()   override { cout << \"Duck flying!\" << endl; }\n};\n\nint main() {\n    Duck d;\n    d.fly();   // Duck flying!\n    d.swim();  // Swimming!\n    d.walk();  // Walking!\n    d.quack(); // Quack!\n\n    Flyable* f = &d;  // works!\n    f->fly();         // Duck flying! (dynamic binding)\n}\n\n// ── דוגמה 2: name ambiguity ──────────────────────────────\nclass A { public: void show() { cout << \"A\"; } };\nclass B { public: void show() { cout << \"B\"; } };\nclass C : public A, public B {};\n\nint main() {\n    C c;\n    // c.show(); // ERROR: ambiguous!\n    c.A::show(); // explicit: A\n    c.B::show(); // explicit: B\n}",
       "quiz": [
         {
           "question": "מה ה-syntax לירושה מרובה?",
           "options": ["class C extends A, B", "class C : A, B", "class C : public A, public B", "class C(A, B)"],
           "correct": 2
+        },
+        {
+          "question": "מה name ambiguity בירושה מרובה?",
+          "options": ["שם מחלקה ארוך מדי", "שתי Base classes מגדירות אותו שם — לא ברור מה לקרוא", "שגיאת קומפיילציה בכל מקרה", "רק עם virtual functions"],
+          "correct": 1
+        },
+        {
+          "question": "כיצד פותרים name ambiguity?",
+          "options": ["delete אחת ה-base", "שימוש מפורש: c.A::method()", "virtual inheritance", "override"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "צור Amphibian שיורש מ-Flyable ו-Swimmable, ומוסיף walk().",
-        "solution": "class Amphibian : public Flyable, public Swimmable {\npublic:\n    void walk() { cout << \"Walking!\"; }\n};"
+        "prompt": "צור Amphibian שיורש מ-Flyable, Swimmable ו-Walkable. הוסף walk() ספציפי ל-Amphibian. הוסף גם interface IHibernatable עם hibernate(). צור WinterAmphibian שיורש מ-Amphibian ו-IHibernatable.",
+        "solution": "class IHibernatable {\npublic:\n    virtual void hibernate() = 0;\n    virtual ~IHibernatable() {}\n};\n\nclass Amphibian : public Flyable, public Swimmable, public Walkable {\npublic:\n    void walk() override { cout << \"Amphibian walks!\" << endl; }\n};\n\nclass WinterAmphibian : public Amphibian, public IHibernatable {\npublic:\n    void hibernate() override {\n        cout << \"WinterAmphibian hibernates until spring!\" << endl;\n    }\n};\n\nint main() {\n    WinterAmphibian wa;\n    wa.swim();\n    wa.walk();\n    wa.hibernate();\n}"
       }
     },
     {
       "id": "7.4",
       "title": "The Diamond of Death",
-      "explanation": "כששתי base classes יורשות מאותה grandparent, ויש Derived שיורש משתיהן — נוצרת <strong>בעיית ה-diamond</strong>: שני עותקים של grandparent.<br>פתרון: <strong>virtual inheritance</strong>.",
-      "code": "class A { public: int x = 0; };\n\nclass B : virtual public A {}; // virtual!\nclass C : virtual public A {}; // virtual!\n\nclass D : public B, public C {\npublic:\n    void set(int v) { x = v; } // only ONE x now!\n};\n\nint main() {\n    D d;\n    d.x = 42; // no ambiguity with virtual inheritance\n    cout << d.x;\n}",
+      "explanation": "כששתי Base classes יורשות מאותה Grandparent, ויש Derived שיורש משתיהן — נוצרת <strong>בעיית ה-diamond</strong>: Derived מכיל <em>שני עותקים</em> של Grandparent, מה שגורם לambiguity ולגודל מוגדל.<br><br>פתרון: <strong>virtual inheritance</strong>. כשמסמנים ירושה כ-<code>virtual</code>, מובטח שיהיה רק <strong>עותק אחד</strong> של ה-Grandparent. אבל: constructor של ה-Grandparent חייב להיקרא ישירות מה-Derived (לא דרך B/C).<br><br>סדר בנייה עם virtual inheritance: virtual base נבנה ראשון, ואז שאר ה-bases, ואז ה-derived.",
+      "code": "// ── דוגמה 1: הבעיה ────────────────────────────────────────\nclass A { public: int x = 0; };\nclass B : public A {}; // B has A::x\nclass C : public A {}; // C has A::x\nclass D : public B, public C {}; // D has TWO A::x!\n\nint main() {\n    D d;\n    // d.x = 42; // ERROR: ambiguous! D::B::A::x or D::C::A::x?\n    d.B::x = 1; // must specify\n    d.C::x = 2;\n}\n\n// ── דוגמה 2: פתרון עם virtual inheritance ────────────────\nclass A2 { public: int x = 0; void show() { cout << x; } };\n\nclass B2 : virtual public A2 {}; // virtual!\nclass C2 : virtual public A2 {}; // virtual!\n\nclass D2 : public B2, public C2 {\npublic:\n    void set(int v) { x = v; } // only ONE x!\n};\n\nint main() {\n    D2 d;\n    d.x = 42;  // no ambiguity!\n    d.show();  // 42\n    cout << sizeof(d); // larger due to virtual table overhead\n}\n\n// ── דוגמה 3: full diamond example ────────────────────────\nclass Animal {\npublic:\n    string name;\n    Animal(string n) : name(n) {}\n    virtual void describe() { cout << \"Animal: \" << name; }\n};\n\nclass FlyingAnimal   : virtual public Animal {\npublic:\n    FlyingAnimal(string n) : Animal(n) {}\n    void fly() { cout << name << \" flies\"; }\n};\n\nclass SwimmingAnimal : virtual public Animal {\npublic:\n    SwimmingAnimal(string n) : Animal(n) {}\n    void swim() { cout << name << \" swims\"; }\n};\n\nclass Duck2 : public FlyingAnimal, public SwimmingAnimal {\npublic:\n    // virtual base must be initialized here!\n    Duck2(string n) : Animal(n), FlyingAnimal(n), SwimmingAnimal(n) {}\n    void describe() override { cout << \"Duck: \" << name; }\n};",
       "quiz": [
         {
           "question": "מה פותר את בעיית ה-diamond?",
           "options": ["multiple inheritance", "virtual inheritance", "abstract class", "friend"],
           "correct": 1
+        },
+        {
+          "question": "עם virtual inheritance, כמה עותקים של ה-Grandparent יש ב-Derived?",
+          "options": ["2", "1 — מובטח שיש רק עותק אחד", "תלוי בגודל", "0"],
+          "correct": 1
+        },
+        {
+          "question": "עם virtual inheritance, מי אחראי לאתחל את ה-Grandparent?",
+          "options": ["B ו-C אוטומטית", "ה-Derived המרוחק ביותר (D) קורא ישירות ל-Grandparent ctor", "הקומפיילר", "אף אחד — auto-initialized"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "בנה את ה-diamond: Animal → (FlyingAnimal, SwimmingAnimal) → Duck. השתמש ב-virtual inheritance.",
-        "solution": "class Animal { public: string name=\"animal\"; };\nclass FlyingAnimal : virtual public Animal {};\nclass SwimmingAnimal : virtual public Animal {};\nclass Duck : public FlyingAnimal, public SwimmingAnimal {\npublic:\n    void describe() { cout << name; } // one name!\n};"
+        "prompt": "בנה diamond מלא: Employee → (Manager, Developer) → CTO. השתמש ב-virtual inheritance. CTO ייצג מנהל שגם מפתח. ודא שיש רק name אחד.",
+        "solution": "class Employee {\npublic:\n    string name;\n    double salary;\n    Employee(string n, double s) : name(n), salary(s) {}\n    virtual void describe() { cout << name << \" $\" << salary; }\n    virtual ~Employee() {}\n};\n\nclass Manager : virtual public Employee {\npublic:\n    int teamSize;\n    Manager(string n, double s, int t)\n        : Employee(n, s), teamSize(t) {}\n    void manage() { cout << name << \" manages \" << teamSize << \" devs\"; }\n};\n\nclass Developer : virtual public Employee {\npublic:\n    string language;\n    Developer(string n, double s, string l)\n        : Employee(n, s), language(l) {}\n    void code() { cout << name << \" codes in \" << language; }\n};\n\nclass CTO : public Manager, public Developer {\npublic:\n    CTO(string n, double s, int t, string l)\n        : Employee(n, s), // must initialize virtual base directly!\n          Manager(n, s, t), Developer(n, s, l) {}\n    void describe() override {\n        cout << \"CTO: \" << name; // only ONE name\n    }\n};\n\nint main() {\n    CTO c(\"Alice\", 200000, 10, \"C++\");\n    c.describe();\n    c.manage();\n    c.code();\n}"
       }
+    }
+  ],
+  "summary": "שבוע 7 מכסה ירושה מתקדמת: access modes (public/protected/private) קובעים מה Derived חושף. ירושה מרובה מאפשרת ירושה ממספר bases — שימושי לmixins אך עלול לגרום לname ambiguity. בעיית הdiamond נגרמת מכפולה של grandparent — נפתרת עם virtual inheritance שמבטיחה עותק אחד. עם virtual inheritance, ה-Derived המרוחק אחראי לאתחל ה-grandparent.",
+  "weekQuiz": [
+    {
+      "question": "class D : private Base — מה זה מייצג לרוב?",
+      "options": ["D is-a Base", "D implements-in-terms-of Base (composition בדיסגייז)", "D לא יכול לגשת ל-Base", "ירושה ממשק"],
+      "correct": 1
+    },
+    {
+      "question": "מה diamond problem ב-C++?",
+      "options": ["ביצועים של virtual", "כשDerived יורש מ-2 classes שיורשים מאותו grandparent — גורם לכפילות", "name clashes", "multiple ctor calls"],
+      "correct": 1
+    },
+    {
+      "question": "כשמשתמשים ב-virtual inheritance, מי קורא ל-virtual base constructor?",
+      "options": ["כל intermediate derived", "רק הmost-derived class (הDerived האחרון)", "הbase עצמו", "אין צורך לקרוא"],
+      "correct": 1
     }
   ]
 }

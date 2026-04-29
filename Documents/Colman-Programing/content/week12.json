@@ -5,19 +5,52 @@
     {
       "id": "12",
       "title": "Reference Counting",
-      "explanation": "<strong>Reference counting</strong> עוקב אחרי כמה אובייקטים מצביעים לאותו משאב. כשהספירה מגיעה ל-0, המשאב משוחרר אוטומטית.<br><br>C++ מממש זאת ב-<strong>shared_ptr</strong> (ו-weak_ptr, unique_ptr).",
-      "code": "#include <memory>\n\nclass Resource {\npublic:\n    Resource() { cout << \"Acquired\" << endl; }\n    ~Resource() { cout << \"Released\" << endl; }\n    void use() { cout << \"Using\" << endl; }\n};\n\nint main() {\n    {\n        shared_ptr<Resource> p1 = make_shared<Resource>(); // count=1\n        {\n            shared_ptr<Resource> p2 = p1; // count=2\n            p2->use();\n        } // p2 destroyed, count=1\n        p1->use();\n    } // p1 destroyed, count=0 -> Released!\n\n    // unique_ptr — single ownership\n    unique_ptr<Resource> u = make_unique<Resource>();\n    unique_ptr<Resource> u2 = move(u); // transfer ownership\n}",
+      "explanation": "<strong>Reference counting</strong> עוקב אחרי כמה אובייקטים מצביעים לאותו משאב. כשהספירה מגיעה ל-0, המשאב משוחרר אוטומטית. זה עיקרון ה-<strong>RAII</strong> (Resource Acquisition Is Initialization).<br><br>C++ מספקת שלושה smart pointers ב-<code>&lt;memory&gt;</code>:<ul><li><code>shared_ptr&lt;T&gt;</code> — ניהול משותף, reference counting, שחרור אוטומטי</li><li><code>unique_ptr&lt;T&gt;</code> — בעלות בלעדית, לא ניתן להעתיק (רק move)</li><li><code>weak_ptr&lt;T&gt;</code> — reference לא סופר (מונע circular reference)</li></ul><br>כלל מוזהב: העדיפו <code>unique_ptr</code> כשיש בעלות ברורה אחת, ו-<code>shared_ptr</code> רק כשצריך שיתוף. <strong>לעולם לא</strong> תשתמשו ב-<code>delete</code> ישיר עם smart pointers.",
+      "code": "// ── דוגמה 1: shared_ptr reference counting ───────────────\n#include <memory>\nusing namespace std;\n\nclass Resource {\npublic:\n    Resource(string name) { cout << \"Acquired: \" << name << endl; }\n    ~Resource() { cout << \"Released\" << endl; }\n    void use() { cout << \"Using...\" << endl; }\n};\n\nint main() {\n    {\n        shared_ptr<Resource> p1 = make_shared<Resource>(\"DB\"); // count=1\n        cout << \"count: \" << p1.use_count(); // 1\n        {\n            shared_ptr<Resource> p2 = p1; // count=2\n            cout << \"count: \" << p1.use_count(); // 2\n            p2->use();\n        } // p2 destroyed, count=1\n        cout << \"count: \" << p1.use_count(); // 1\n        p1->use();\n    } // p1 destroyed, count=0 -> Released!\n}\n\n// ── דוגמה 2: unique_ptr ──────────────────────────────────\nint main() {\n    unique_ptr<Resource> u1 = make_unique<Resource>(\"File\"); // count=1\n    // unique_ptr<Resource> u2 = u1; // ERROR: can't copy!\n    unique_ptr<Resource> u2 = move(u1); // transfer ownership\n    // u1 is now null\n    if (!u1) cout << \"u1 is null\" << endl;\n    u2->use(); // still works\n} // u2 destroyed, Resource released\n\n// ── דוגמה 3: weak_ptr — circular reference prevention ────\nstruct Node {\n    shared_ptr<Node> next;\n    weak_ptr<Node>   prev; // weak to prevent cycle!\n    int val;\n    Node(int v) : val(v) {}\n    ~Node() { cout << \"Node(\" << val << \") destroyed\" << endl; }\n};\n\nint main() {\n    auto a = make_shared<Node>(1);\n    auto b = make_shared<Node>(2);\n    a->next = b;       // a->b (strong)\n    b->prev = a;       // b->a (weak — no count increment!)\n    // when a and b go out of scope, both are destroyed cleanly\n}\n\n// ── דוגמה 4: shared_ptr with polymorphism ────────────────\nclass Animal { public: virtual void speak()=0; virtual ~Animal(){} };\nclass Dog : public Animal {\npublic: void speak() override { cout << \"Woof!\"; }\n};\n\nvector<shared_ptr<Animal>> zoo;\nzoo.push_back(make_shared<Dog>());\nfor (auto& a : zoo) a->speak(); // polymorphic!",
       "quiz": [
         {
           "question": "מתי shared_ptr משחרר את המשאב?",
-          "options": ["כשהוא יוצא מ-scope", "כשהספירה מגיעה ל-0", "ידנית בלבד", "כשקוראים ל-delete"],
+          "options": ["כשהוא יוצא מ-scope", "כשהספירה מגיעה ל-0 (כל שarers נהרסו)", "ידנית בלבד", "כשקוראים ל-delete"],
+          "correct": 1
+        },
+        {
+          "question": "מה ההבדל בין shared_ptr ל-unique_ptr?",
+          "options": ["unique_ptr מהיר יותר בלבד", "shared_ptr ניתן לשיתוף (reference counting), unique_ptr בעלות בלעדית", "unique_ptr לא משחרר זיכרון", "shared_ptr לא thread-safe"],
+          "correct": 1
+        },
+        {
+          "question": "מדוע weak_ptr מונע circular reference?",
+          "options": ["הוא אוטומטית מוחק", "weak_ptr לא מגדיל את ה-reference count", "הוא null תמיד", "weak_ptr לא יכול להצביע"],
+          "correct": 1
+        },
+        {
+          "question": "auto u = make_unique<int>(42); auto v = u; — מה קורה?",
+          "options": ["v מצביע לאותו int", "שגיאת קומפיילציה — unique_ptr לא ניתן להעתקה", "u מוחק", "שניהם מצביעים"],
           "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "צור shared_ptr<int> עם ערך 42. צור עותק שני. הדפס use_count() בכל שלב.",
-        "solution": "#include <memory>\nshared_ptr<int> p1 = make_shared<int>(42);\ncout << p1.use_count(); // 1\n{\n    shared_ptr<int> p2 = p1;\n    cout << p1.use_count(); // 2\n}\ncout << p1.use_count(); // 1"
+        "prompt": "צור shared_ptr<int> עם ערך 42. צור 3 עותקים. הדפס use_count() בכל שלב. בנוסף, ממש linked list פשוט עם shared_ptr ו-weak_ptr למניעת cycles.",
+        "solution": "#include <memory>\nusing namespace std;\n\nstruct ListNode {\n    int val;\n    shared_ptr<ListNode> next;\n    weak_ptr<ListNode>   prev;\n    ListNode(int v) : val(v) {}\n    ~ListNode() { cout << \"Node(\" << val << \") freed\" << endl; }\n};\n\nint main() {\n    // shared_ptr use_count demo\n    shared_ptr<int> p1 = make_shared<int>(42);\n    cout << p1.use_count(); // 1\n    {\n        shared_ptr<int> p2 = p1;\n        shared_ptr<int> p3 = p1;\n        cout << p1.use_count(); // 3\n        {\n            shared_ptr<int> p4 = p1;\n            cout << p1.use_count(); // 4\n        } // p4 destroyed\n        cout << p1.use_count(); // 3\n    } // p2, p3 destroyed\n    cout << p1.use_count(); // 1\n\n    // linked list without cycles\n    auto n1 = make_shared<ListNode>(1);\n    auto n2 = make_shared<ListNode>(2);\n    auto n3 = make_shared<ListNode>(3);\n    n1->next = n2; n2->prev = n1;\n    n2->next = n3; n3->prev = n2;\n    // All nodes freed when n1,n2,n3 go out of scope\n}"
       }
+    }
+  ],
+  "summary": "שבוע 12 מכסה smart pointers — ניהול זיכרון אוטומטי ב-C++. shared_ptr מנהל reference counting ומשחרר אוטומטית כשאין שארים. unique_ptr לבעלות בלעדית, לא ניתן להעתקה. weak_ptr מונע circular references. כלל: העדיפו unique_ptr ברירת מחדל, shared_ptr רק לשיתוף, ולעולם לא delete ישיר.",
+  "weekQuiz": [
+    {
+      "question": "shared_ptr vs raw pointer — מה היתרון העיקרי?",
+      "options": ["מהיר יותר", "שחרור זיכרון אוטומטי ובטוח, מונע memory leaks", "תומך ב-polymorphism", "thread-safe"],
+      "correct": 1
+    },
+    {
+      "question": "מתי תשתמש ב-weak_ptr?",
+      "options": ["תמיד במקום shared_ptr", "כשיש circular reference ואצריך reference שלא סופר", "כשlמשאב יקר", "כ-alternative ל-unique_ptr"],
+      "correct": 1
+    },
+    {
+      "question": "make_shared<T>(args) עדיף על new T(args) + shared_ptr בגלל:",
+      "options": ["syntax נוח בלבד", "allocation אחד (control block + object) במקום שניים — יעיל יותר", "make_shared thread-safe", "new עלול לזרוק exception"],
+      "correct": 1
     }
   ]
 }

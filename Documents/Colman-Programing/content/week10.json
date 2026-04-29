@@ -5,36 +5,79 @@
     {
       "id": "10.1",
       "title": "STL — מבוא",
-      "explanation": "ה-<strong>STL</strong> (Standard Template Library) כוללת:<br><ul><li><strong>Containers</strong>: vector, list, map, set, queue, stack</li><li><strong>Iterators</strong>: מצביעים לאלמנטים</li><li><strong>Algorithms</strong>: sort, find, for_each, count_if</li></ul>",
-      "code": "#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<int> v = {5, 3, 1, 4, 2};\n\n    sort(v.begin(), v.end()); // STL algorithm\n\n    for (int x : v)           // range-based for\n        cout << x << \" \";     // 1 2 3 4 5\n\n    auto it = find(v.begin(), v.end(), 3);\n    if (it != v.end())\n        cout << \"Found: \" << *it; // Found: 3\n}",
+      "explanation": "ה-<strong>STL</strong> (Standard Template Library) היא ספריית C++ סטנדרטית שמספקת containers, iterators ו-algorithms. היא נבנתה על templates כדי לעבוד עם כל טיפוס.<br><br>שלושת ה-pillars של STL:<ul><li><strong>Containers</strong>: מבני נתונים מוכנים — vector, list, map, set, queue, stack, deque, unordered_map...</li><li><strong>Iterators</strong>: אובייקטים שמצביעים לאלמנטים ב-container, מאפשרים traversal</li><li><strong>Algorithms</strong>: sort, find, count, transform, copy, for_each, remove_if...</li></ul><br>עיקרון STL: algorithms עובדים על ranges [begin, end) — הכוונה לזוג iterators. זה מאפשר לאלגוריתם לעבוד על כל container.",
+      "code": "// ── דוגמה 1: vector + sort + find ───────────────────────\n#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<int> v = {5, 3, 1, 4, 2};\n\n    sort(v.begin(), v.end());         // sort ascending\n    for (int x : v) cout << x << \" \"; // 1 2 3 4 5\n\n    auto it = find(v.begin(), v.end(), 3);\n    if (it != v.end())\n        cout << \"Found 3 at pos: \" << (it - v.begin()); // 2\n\n    // reverse sort\n    sort(v.begin(), v.end(), greater<int>());\n    for (int x : v) cout << x << \" \"; // 5 4 3 2 1\n}\n\n// ── דוגמה 2: algorithms ──────────────────────────────────\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5, 6, 7, 8};\n\n    // count_if — count elements matching predicate\n    int evens = count_if(v.begin(), v.end(), [](int x){ return x%2==0; });\n    cout << evens; // 4\n\n    // transform — apply function to each element\n    vector<int> doubled(v.size());\n    transform(v.begin(), v.end(), doubled.begin(), [](int x){ return x*2; });\n    // doubled = {2,4,6,8,10,12,14,16}\n\n    // remove_if + erase idiom\n    v.erase(remove_if(v.begin(), v.end(), [](int x){ return x%2!=0; }),\n            v.end());\n    // v = {2,4,6,8} — only evens\n}\n\n// ── דוגמה 3: iterators ───────────────────────────────────\nint main() {\n    vector<int> v = {10, 20, 30, 40};\n\n    // iterator types\n    for (auto it = v.begin(); it != v.end(); ++it)\n        cout << *it << \" \";  // 10 20 30 40\n\n    // reverse iterator\n    for (auto rit = v.rbegin(); rit != v.rend(); ++rit)\n        cout << *rit << \" \"; // 40 30 20 10\n}",
       "quiz": [
         {
           "question": "מה מחזירה find() כשלא מוצאת?",
           "options": ["nullptr", "-1", "end()", "false"],
           "correct": 2
+        },
+        {
+          "question": "מה range [begin, end) אומר?",
+          "options": ["כולל שניהם", "כולל begin, לא כולל end", "לא כולל שניהם", "כולל end, לא כולל begin"],
+          "correct": 1
+        },
+        {
+          "question": "remove_if לבד לא מוחק מ-vector. מה צריך גם?",
+          "options": ["לא צריך עוד", "erase() על הrange שה-remove_if מחזיר", "clear()", "delete"],
+          "correct": 1
+        },
+        {
+          "question": "מה transform עושה?",
+          "options": ["ממיין", "מחיל פונקציה על כל אלמנט ומעתיק לcontainer חדש", "סופר", "מסנן"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "צור vector<string> עם 4 שמות. מיין אותו והדפס.",
-        "solution": "#include <vector>\n#include <algorithm>\nvector<string> names = {\"David\",\"Alice\",\"Bob\",\"Charlie\"};\nsort(names.begin(), names.end());\nfor(auto& n : names) cout << n << \" \";\n// Alice Bob Charlie David"
+        "prompt": "צור vector<string> עם 5 שמות. מיין לפי אורך. הדפס. ספור כמה שמות מתחילים ב-'A'. מחק כל שם שאורכו < 4.",
+        "solution": "#include <vector>\n#include <algorithm>\n#include <string>\nusing namespace std;\n\nint main() {\n    vector<string> names = {\"Alice\",\"Bob\",\"Anna\",\"David\",\"Eve\"};\n\n    // Sort by length\n    sort(names.begin(), names.end(),\n         [](const string& a, const string& b){ return a.size() < b.size(); });\n    for (auto& n : names) cout << n << \" \"; // Bob Eve Anna Alice David\n\n    // Count names starting with 'A'\n    int aCount = count_if(names.begin(), names.end(),\n        [](const string& s){ return !s.empty() && s[0] == 'A'; });\n    cout << \"Starting with A: \" << aCount; // 2\n\n    // Remove short names\n    names.erase(\n        remove_if(names.begin(), names.end(),\n            [](const string& s){ return s.size() < 4; }),\n        names.end());\n    for (auto& n : names) cout << n << \" \"; // Anna Alice David\n}"
       }
     },
     {
       "id": "10.3",
       "title": "Function Objects (Functors)",
-      "explanation": "ב-STL, algorithms כמו sort מקבלים <strong>comparator</strong> — שיכול להיות function pointer, functor, או lambda.",
-      "code": "struct DescOrder {\n    bool operator()(int a, int b) const {\n        return a > b; // descending\n    }\n};\n\nint main() {\n    vector<int> v = {3,1,4,1,5};\n    sort(v.begin(), v.end(), DescOrder()); // functor\n    for(int x : v) cout << x << \" \"; // 5 4 3 1 1\n\n    // Or with lambda:\n    sort(v.begin(), v.end(), [](int a, int b){ return a < b; });\n}",
+      "explanation": "ב-STL, algorithms מקבלים <strong>callable</strong> — שיכול להיות function pointer, functor, או lambda. Functor הוא עדיף כי יכול לשמור state.<br><br>ה-STL מספקת גם <strong>functional adapters</strong> מוכנים: <code>greater&lt;T&gt;</code>, <code>less&lt;T&gt;</code>, <code>negate&lt;T&gt;</code>, <code>bind</code>, <code>not1</code>.<br><br>ב-C++11, <code>std::function</code> מאפשר לאחסן כל callable (function pointer, functor, lambda) בmשתנה.",
+      "code": "// ── דוגמה 1: custom comparator functor ───────────────────\nstruct DescOrder {\n    bool operator()(int a, int b) const {\n        return a > b; // descending\n    }\n};\n\nstruct ByLastChar {\n    bool operator()(const string& a, const string& b) const {\n        return a.back() < b.back();\n    }\n};\n\nint main() {\n    vector<int> v = {3,1,4,1,5,9};\n    sort(v.begin(), v.end(), DescOrder());\n    for (int x : v) cout << x << \" \"; // 9 5 4 3 1 1\n\n    vector<string> words = {\"hello\",\"world\",\"abc\"};\n    sort(words.begin(), words.end(), ByLastChar());\n    for (auto& w : words) cout << w << \" \";\n}\n\n// ── דוגמה 2: built-in functional objects ─────────────────\n#include <functional>\n\nint main() {\n    vector<int> v = {1,2,3,4,5};\n    sort(v.begin(), v.end(), greater<int>()); // descending\n\n    // negate via transform\n    vector<int> neg(v.size());\n    transform(v.begin(), v.end(), neg.begin(), negate<int>());\n    for (int x : neg) cout << x << \" \"; // -5 -4 -3 -2 -1\n}\n\n// ── דוגמה 3: std::function ───────────────────────────────\nfunction<int(int)> doubler = [](int x) { return x * 2; };\nfunction<int(int)> tripler = [](int x) { return x * 3; };\n\nfunction<int(int)> ops[] = {doubler, tripler};\nfor (auto& op : ops)\n    cout << op(5) << \" \"; // 10 15",
       "quiz": [
         {
           "question": "מה צריך functor שמשמש כ-comparator?",
-          "options": ["להיות function", "לממש operator()(T a, T b)", "לרשת מ-Comparator", "להיות static"],
+          "options": ["להיות function", "לממש operator()(T a, T b) שמחזיר bool", "לרשת מ-Comparator", "להיות static"],
           "correct": 1
+        },
+        {
+          "question": "מה greater<int>() עושה כש-comparator?",
+          "options": ["ממיין ascending", "ממיין descending (a > b)", "מסנן ערכים גדולים", "מוחק כפולים"],
+          "correct": 1
+        },
+        {
+          "question": "std::function<int(int)> f — מה ניתן לאחסן ב-f?",
+          "options": ["רק lambda", "רק function pointer", "כל callable: lambda, functor, function pointer", "רק member function"],
+          "correct": 2
         }
       ],
       "exercise": {
-        "prompt": "כתוב functor LongerFirst שממיין strings לפי אורך, ארוך יותר קודם.",
-        "solution": "struct LongerFirst {\n    bool operator()(const string& a, const string& b) const {\n        return a.size() > b.size();\n    }\n};\nvector<string> v={\"hi\",\"hello\",\"hey\",\"howdy\"};\nsort(v.begin(),v.end(),LongerFirst());\nfor(auto& s:v) cout<<s<<\" \"; // hello howdy hey hi"
+        "prompt": "כתוב functor LongerFirst שממיין strings לפי אורך (ארוך יותר קודם). כתוב גם functor MultipleOf(n) שמסנן מספרים שמחלקים ב-n. השתמש בהם עם sort ו-count_if.",
+        "solution": "struct LongerFirst {\n    bool operator()(const string& a, const string& b) const {\n        return a.size() > b.size();\n    }\n};\n\nstruct MultipleOf {\n    int n;\n    MultipleOf(int n) : n(n) {}\n    bool operator()(int x) const { return x % n == 0; }\n};\n\nint main() {\n    vector<string> v = {\"hi\",\"hello\",\"hey\",\"howdy\",\"yo\"};\n    sort(v.begin(), v.end(), LongerFirst());\n    for (auto& s : v) cout << s << \" \"; // hello howdy hey hi yo\n\n    vector<int> nums = {1,2,3,4,5,6,7,8,9,10};\n    int threes = count_if(nums.begin(), nums.end(), MultipleOf(3));\n    cout << \"Multiples of 3: \" << threes; // 3 (3,6,9)\n}"
       }
+    }
+  ],
+  "summary": "שבוע 10 מכסה STL: containers (vector, map, set, queue...), iterators כדרך לgenerical traverse, ו-algorithms (sort, find, count_if, transform, remove_if). האלגוריתמים עובדים על [begin,end) ranges. Functors ו-lambdas משמשים כcallables לאלגוריתמים. std::function מאחסן כל callable.",
+  "weekQuiz": [
+    {
+      "question": "vector<int>::iterator vs const_iterator — מה ההבדל?",
+      "options": ["אין הבדל", "const_iterator לא מאפשר שינוי האלמנט", "const_iterator מהיר יותר", "iterator לא ניתן להשמה"],
+      "correct": 1
+    },
+    {
+      "question": "v.erase(remove_if(...), v.end()) — למה צריך erase אחרי remove_if?",
+      "options": ["לא צריך", "remove_if רק מזיז אלמנטים, לא מוחק — erase מצמצם את ה-vector", "remove_if מחזיר חדש vector", "erase מייצר עותק"],
+      "correct": 1
+    },
+    {
+      "question": "מה ה-complexity של sort() ב-STL?",
+      "options": ["O(n)", "O(n log n)", "O(n²)", "O(1)"],
+      "correct": 1
     }
   ]
 }

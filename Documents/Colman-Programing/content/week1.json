@@ -5,30 +5,40 @@
     {
       "id": "1.1",
       "title": "Motivation for OOP",
-      "explanation": "תכנות מונחה עצמים (OOP) הוא פרדיגמת תכנות שמארגנת קוד סביב <strong>אובייקטים</strong> — יחידות שמשלבות נתונים (fields) והתנהגות (methods).<br><br>יתרונות מרכזיים: <ul><li><strong>Encapsulation</strong> — הסתרת פרטי מימוש</li><li><strong>Inheritance</strong> — שימוש חוזר בקוד</li><li><strong>Polymorphism</strong> — גמישות בזמן ריצה</li></ul>",
-      "code": "// Without OOP\nchar student_name[50];\nint student_grade;\n\n// With OOP\nclass Student {\npublic:\n    string name;\n    int grade;\n    void print() { cout << name << \": \" << grade << endl; }\n};",
+      "explanation": "תכנות מונחה עצמים (OOP) הוא פרדיגמת תכנות שמארגנת קוד סביב <strong>אובייקטים</strong> — יחידות שמשלבות נתונים (fields) והתנהגות (methods). לפני OOP, תכנות פרוצדורלי ניהל נתונים ופונקציות בנפרד, מה שהוביל לקוד קשה לתחזוקה.<br><br>יתרונות מרכזיים של OOP:<ul><li><strong>Encapsulation</strong> — הסתרת פרטי מימוש, חשיפת ממשק בלבד. כמו מכונת כביסה — אתה לוחץ כפתור, לא מכיר את המנוע.</li><li><strong>Inheritance</strong> — שימוש חוזר בקוד. כמו ש-Dog is-a Animal, Dog יורש מאפיינים ב-Animal.</li><li><strong>Polymorphism</strong> — גמישות בזמן ריצה. אותה קריאה, התנהגות שונה בהתאם לאובייקט.</li></ul><br>טעות נפוצה של מתחילים: שימוש ב-OOP לכל דבר, גם כשפרוצדורלי פשוט יותר. כלל אצבע — כשיש <em>ישויות</em> עם נתונים + פעולות, OOP הוא הבחירה הנכונה.",
+      "code": "// ── דוגמה 1: ללא OOP — משתנים מפוזרים ──────────────────\nchar student_name[50];\nint student_grade;\nvoid printStudent() {\n    printf(\"%s: %d\\n\", student_name, student_grade);\n}\n\n// ── דוגמה 2: עם OOP — נתונים ופעולות יחד ───────────────\nclass Student {\npublic:\n    string name;\n    int grade;\n    void print() { cout << name << \": \" << grade << endl; }\n    bool isPassing() { return grade >= 60; }\n};\n\nint main() {\n    Student s1, s2;\n    s1.name = \"Alice\"; s1.grade = 90;\n    s2.name = \"Bob\";   s2.grade = 45;\n    s1.print();   // Alice: 90\n    s2.print();   // Bob: 45\n    cout << s1.isPassing(); // 1 (true)\n}\n\n// ── דוגמה 3: מספר אובייקטים — כל אחד עצמאי ────────────\nclass Counter {\npublic:\n    int value = 0;\n    void increment() { value++; }\n    void reset()     { value = 0; }\n};\n\nint main() {\n    Counter a, b;  // two independent objects\n    a.increment(); a.increment(); // a.value = 2\n    b.increment();                // b.value = 1\n    cout << a.value << \" \" << b.value; // 2 1\n}",
       "quiz": [
         {
           "question": "מה זה Encapsulation?",
-          "options": ["ירושה בין מחלקות", "הסתרת פרטי מימוש", "קריאה לפונקציות וירטואליות", "יצירת אובייקטים"],
+          "options": ["ירושה בין מחלקות", "הסתרת פרטי מימוש וחשיפת ממשק בלבד", "קריאה לפונקציות וירטואליות", "יצירת אובייקטים"],
           "correct": 1
         },
         {
           "question": "מה ה-keyword ליצירת מחלקה ב-C++?",
           "options": ["object", "struct", "class", "type"],
           "correct": 2
+        },
+        {
+          "question": "איזו עיקרון OOP מאפשר ל-Dog לרשת מ-Animal?",
+          "options": ["Encapsulation", "Polymorphism", "Inheritance", "Abstraction"],
+          "correct": 2
+        },
+        {
+          "question": "מה ההבדל בין תכנות פרוצדורלי ל-OOP?",
+          "options": ["OOP מהיר יותר תמיד", "OOP מאגד נתונים ופעולות באובייקטים", "פרוצדורלי תומך בלולאות, OOP לא", "אין הבדל משמעותי"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "צור מחלקה בשם Car עם שדות: make (string), year (int) ופונקציה print() שמדפיסה את הפרטים.",
-        "solution": "#include <iostream>\n#include <string>\nusing namespace std;\n\nclass Car {\npublic:\n    string make;\n    int year;\n    void print() {\n        cout << make << \" (\" << year << \")\" << endl;\n    }\n};\n\nint main() {\n    Car c;\n    c.make = \"Toyota\";\n    c.year = 2020;\n    c.print(); // Toyota (2020)\n}"
+        "prompt": "צור מחלקה בשם Car עם שדות: make (string), year (int) ופונקציה print() שמדפיסה את הפרטים. הוסף גם פונקציה isVintage() שמחזירה true אם הרכב ישן מ-1980.",
+        "solution": "#include <iostream>\n#include <string>\nusing namespace std;\n\nclass Car {\npublic:\n    string make;\n    int year;\n    void print() {\n        cout << make << \" (\" << year << \")\" << endl;\n    }\n    bool isVintage() {\n        return year < 1980;\n    }\n};\n\nint main() {\n    Car c;\n    c.make = \"Toyota\";\n    c.year = 2020;\n    c.print();           // Toyota (2020)\n    cout << c.isVintage(); // 0 (false)\n\n    Car old;\n    old.make = \"Ford\";\n    old.year = 1965;\n    cout << old.isVintage(); // 1 (true)\n}"
       }
     },
     {
       "id": "1.2",
       "title": "Syntax — מחלקות בסיסיות",
-      "explanation": "מחלקה ב-C++ מוגדרת עם <code>class</code>. חברי המחלקה מחולקים ל-<strong>access specifiers</strong>:<br><ul><li><strong>public</strong> — נגיש מכל מקום</li><li><strong>private</strong> — נגיש רק מתוך המחלקה (ברירת מחדל)</li><li><strong>protected</strong> — נגיש למחלקות יורשות</li></ul><br>הגדרת מחלקה מסתיימת ב-<code>;</code>.",
-      "code": "class Rectangle {\nprivate:\n    double width, height; // only accessible inside\n\npublic:\n    void setSize(double w, double h) {\n        width = w;\n        height = h;\n    }\n    double area() {\n        return width * height;\n    }\n};\n\nint main() {\n    Rectangle r;\n    r.setSize(4.0, 3.0);\n    cout << r.area(); // 12\n}",
+      "explanation": "מחלקה ב-C++ מוגדרת עם <code>class</code>. חברי המחלקה מחולקים ל-<strong>access specifiers</strong>:<ul><li><strong>public</strong> — נגיש מכל מקום</li><li><strong>private</strong> — נגיש רק מתוך המחלקה (<strong>ברירת מחדל ב-class!</strong>)</li><li><strong>protected</strong> — נגיש למחלקות יורשות</li></ul>הגדרת מחלקה מסתיימת ב-<code>;</code> — שגיאה נפוצה היא לשכוח אותו.<br><br><strong>struct לעומת class:</strong> ההבדל היחיד הוא ברירת המחדל — ב-<code>struct</code> הכל <code>public</code> כברירת מחדל. מקובל להשתמש ב-struct לנתונים פשוטים ללא לוגיקה, ו-class לאובייקטים עם התנהגות.<br><br>טעות נפוצה: גישה לשדה <code>private</code> מחוץ למחלקה תגרום לשגיאת קומפיילציה. תמיד חשפו רק את מה שצריך (עיקרון Least Privilege).",
+      "code": "// ── דוגמה 1: access specifiers בסיסיים ──────────────────\nclass Rectangle {\nprivate:\n    double width, height; // only accessible inside\n\npublic:\n    void setSize(double w, double h) {\n        width = w;\n        height = h;\n    }\n    double area()      { return width * height; }\n    double perimeter() { return 2 * (width + height); }\n};\n\nint main() {\n    Rectangle r;\n    r.setSize(4.0, 3.0);\n    cout << r.area();      // 12\n    cout << r.perimeter(); // 14\n    // r.width = 5; // ERROR! private\n}\n\n// ── דוגמה 2: struct (public by default) ──────────────────\nstruct Point {\n    double x, y;  // public by default\n    double distance() { return sqrt(x*x + y*y); }\n};\n\nPoint p;\np.x = 3; p.y = 4;           // OK — public\ncout << p.distance();         // 5\n\n// ── דוגמה 3: protected — נגיש לירושה ────────────────────\nclass Shape {\nprotected:\n    string color;\npublic:\n    Shape(string c) : color(c) {}\n};\n\nclass Circle : public Shape {\npublic:\n    Circle(string c) : Shape(c) {}\n    void describe() {\n        cout << color;  // OK: protected accessible in derived\n    }\n};",
       "quiz": [
         {
           "question": "מה ברירת המחדל של access specifier במחלקה (class)?",
@@ -39,35 +49,55 @@
           "question": "האם אפשר לגשת לשדה private מחוץ למחלקה?",
           "options": ["כן תמיד", "לא", "רק דרך friend", "רק בירושה"],
           "correct": 1
+        },
+        {
+          "question": "מה ההבדל בין struct ל-class ב-C++?",
+          "options": ["struct לא יכול להכיל פונקציות", "ברירת המחדל ב-struct היא public, ב-class היא private", "class תומך בירושה, struct לא", "אין הבדל בכלל"],
+          "correct": 1
+        },
+        {
+          "question": "איזה access specifier מאפשר גישה למחלקות יורשות בלבד?",
+          "options": ["public", "private", "protected", "friend"],
+          "correct": 2
         }
       ],
       "exercise": {
-        "prompt": "הוסף לכיתת Rectangle פונקציה perimeter() שמחזירה את ההיקף.",
-        "solution": "double perimeter() {\n    return 2 * (width + height);\n}"
+        "prompt": "הוסף לכיתת Rectangle פונקציה perimeter() שמחזירה את ההיקף, ופונקציה isSquare() שמחזירה true אם width == height.",
+        "solution": "double perimeter() {\n    return 2 * (width + height);\n}\nbool isSquare() {\n    return width == height;\n}"
       }
     },
     {
       "id": "1.3.1",
       "title": "Parameter Passing — By Value",
-      "explanation": "כשמעבירים פרמטר <strong>by value</strong>, נוצרת <strong>עותק</strong> של המשתנה. שינויים לפרמטר בתוך הפונקציה לא משפיעים על המקור.",
-      "code": "void doubleIt(int x) {\n    x = x * 2; // only affects the local copy\n}\n\nint main() {\n    int n = 5;\n    doubleIt(n);\n    cout << n; // still 5!\n}",
+      "explanation": "כשמעבירים פרמטר <strong>by value</strong>, נוצרת <strong>עותק</strong> של המשתנה על ה-stack. שינויים לפרמטר בתוך הפונקציה לא משפיעים על המקור — כי הפונקציה עובדת על העותק.<br><br>אנלוגיה: דמיינו שאתם שולחים מסמך לאדם אחר. אם הוא משנה את המסמך שלו, המסמך המקורי שלכם לא משתנה — כי הוא קיבל עותק.<br><br><strong>מתי להשתמש by value?</strong> עבור טיפוסים פרימיטיביים קטנים (int, double, char, bool). עבור אובייקטים גדולים, העתקה יקרה — עדיף by reference עם const. טעות נפוצה: לצפות שהפונקציה תשנה את המשתנה המקורי אך להעביר by value.",
+      "code": "// ── דוגמה 1: by value לא משנה מקור ──────────────────────\nvoid doubleIt(int x) {\n    x = x * 2; // only affects the local copy\n}\n\nint main() {\n    int n = 5;\n    doubleIt(n);\n    cout << n; // still 5! original unchanged\n}\n\n// ── דוגמה 2: פונקציה שמחזירה תוצאה ─────────────────────\nint addTen(int x) {\n    return x + 10;  // return result instead of modifying\n}\n\nint main() {\n    int n = 5;\n    int result = addTen(n);\n    cout << n;      // 5 — unchanged\n    cout << result; // 15\n}\n\n// ── דוגמה 3: by value עם אובייקט — overhead ─────────────\nclass BigObject {\npublic:\n    int data[1000]; // large!\n};\n\nvoid processBad(BigObject obj) {   // copies 1000 ints!\n    obj.data[0] = 99; // doesn't affect original\n}\nvoid processGood(const BigObject& obj) { // no copy\n    cout << obj.data[0];\n}",
       "quiz": [
         {
           "question": "מה יודפס: void f(int x){x=99;} int main(){int a=1;f(a);cout<<a;}",
           "options": ["99", "1", "שגיאת קומפיילציה", "0"],
           "correct": 1
+        },
+        {
+          "question": "מתי by value עלול לגרום לבעיית ביצועים?",
+          "options": ["כשהפרמטר הוא int", "כשהפרמטר הוא אובייקט גדול", "כשהפונקציה קצרה", "כשיש return value"],
+          "correct": 1
+        },
+        {
+          "question": "פונקציה מקבלת int x by value ומחזירה void. כיצד ניתן להחזיר תוצאה?",
+          "options": ["אי אפשר", "לשנות x ולקוות שיעבוד", "להחזיר את הערך ב-return", "לכתוב global variable"],
+          "correct": 2
         }
       ],
       "exercise": {
-        "prompt": "כתוב פונקציה addTen(int x) שמחזירה x+10. קרא לה עם n=5 ובדוק ש-n נשאר 5.",
-        "solution": "int addTen(int x) { return x + 10; }\nint main() {\n    int n = 5;\n    int result = addTen(n);\n    cout << n;      // 5\n    cout << result; // 15\n}"
+        "prompt": "כתוב פונקציה addTen(int x) שמחזירה x+10. קרא לה עם n=5 ובדוק ש-n נשאר 5. הוסף גם פונקציה square(double x) שמחזירה x בריבוע.",
+        "solution": "int addTen(int x) { return x + 10; }\ndouble square(double x) { return x * x; }\n\nint main() {\n    int n = 5;\n    int result = addTen(n);\n    cout << n;      // 5\n    cout << result; // 15\n    cout << square(4.0); // 16.0\n}"
       }
     },
     {
       "id": "1.3.2",
       "title": "Parameter Passing — By Reference",
-      "explanation": "כשמעבירים <strong>by reference</strong> (עם <code>&</code>), הפונקציה מקבלת גישה ישירה למשתנה המקורי. שינויים <strong>כן</strong> משפיעים על המקור.",
-      "code": "void doubleIt(int& x) { // & = reference\n    x = x * 2;\n}\n\nvoid swap(int& a, int& b) {\n    int temp = a;\n    a = b;\n    b = temp;\n}\n\nint main() {\n    int n = 5;\n    doubleIt(n);\n    cout << n; // 10\n\n    int x=1, y=2;\n    swap(x, y);\n    cout << x << \" \" << y; // 2 1\n}",
+      "explanation": "כשמעבירים <strong>by reference</strong> (עם <code>&</code>), הפונקציה מקבלת גישה ישירה למשתנה המקורי — לא עותק. שינויים <strong>כן</strong> משפיעים על המקור.<br><br>אנלוגיה: במקום לשלוח עותק של מסמך, אתם נותנים לאדם אחר גישה ישירה למסמך המקורי שלכם. כל שינוי שהוא עושה מופיע מיד אצלכם.<br><br><strong>שני שימושים עיקריים:</strong><ul><li><strong>Modification</strong> — כשרוצים שהפונקציה תשנה את המקור</li><li><strong>const reference</strong> — כשרוצים למנוע העתקה של אובייקט גדול, אבל לא לשנות אותו: <code>void f(const MyClass& obj)</code></li></ul>טעות נפוצה: להעביר reference ל-temporary value — זה לא חוקי (אלא אם reference הוא const).",
+      "code": "// ── דוגמה 1: reference משנה מקור ────────────────────────\nvoid doubleIt(int& x) { // & = reference\n    x = x * 2;\n}\n\nint main() {\n    int n = 5;\n    doubleIt(n);\n    cout << n; // 10 — original was changed!\n}\n\n// ── דוגמה 2: swap קלאסי ──────────────────────────────────\nvoid swap(int& a, int& b) {\n    int temp = a;\n    a = b;\n    b = temp;\n}\n\nint main() {\n    int x = 1, y = 2;\n    swap(x, y);\n    cout << x << \" \" << y; // 2 1\n}\n\n// ── דוגמה 3: const reference — efficiency without change ─\nstruct BigData { int arr[10000]; };\n\nvoid printSize(const BigData& d) { // no copy, no modify\n    cout << sizeof(d); // safe to read\n}\n\n// ── דוגמה 4: reference vs value comparison ───────────────\nvoid byVal(int x)  { x = 999; }  // won't change original\nvoid byRef(int& x) { x = 999; }  // WILL change original\n\nint main() {\n    int a = 1, b = 1;\n    byVal(a); cout << a; // 1\n    byRef(b); cout << b; // 999\n}",
       "quiz": [
         {
           "question": "מה ה-syntax להעברת פרמטר by reference?",
@@ -78,29 +108,72 @@
           "question": "void f(int& x){x=99;} int main(){int a=1;f(a);} — מה ערך a אחרי הקריאה?",
           "options": ["1", "99", "0", "undefined"],
           "correct": 1
+        },
+        {
+          "question": "מה היתרון של const reference על by value עבור אובייקטים גדולים?",
+          "options": ["אין יתרון", "מונע העתקה יקרה ומבטיח שהאובייקט לא ישתנה", "מאפשר שינוי", "יותר מהיר תמיד גם לטיפוסים פרימיטיביים"],
+          "correct": 1
+        },
+        {
+          "question": "void triple(int& x){x*=3;} int main(){int n=4;triple(n);cout<<n;} — מה יודפס?",
+          "options": ["4", "7", "12", "שגיאה"],
+          "correct": 2
         }
       ],
       "exercise": {
-        "prompt": "כתוב פונקציה triple(int& x) שמכפילה את x ב-3 in-place.",
-        "solution": "void triple(int& x) { x *= 3; }\nint main() {\n    int n = 4;\n    triple(n);\n    cout << n; // 12\n}"
+        "prompt": "כתוב פונקציה triple(int& x) שמכפילה את x ב-3 in-place. כתוב גם פונקציה minmax(int& a, int& b) שמסדרת כך ש-a יהיה הקטן ו-b הגדול.",
+        "solution": "void triple(int& x) { x *= 3; }\n\nvoid minmax(int& a, int& b) {\n    if (a > b) {\n        int tmp = a;\n        a = b;\n        b = tmp;\n    }\n}\n\nint main() {\n    int n = 4;\n    triple(n);\n    cout << n; // 12\n\n    int x = 9, y = 3;\n    minmax(x, y);\n    cout << x << \" \" << y; // 3 9\n}"
       }
     },
     {
       "id": "1.4",
       "title": "The this Pointer",
-      "explanation": "בתוך method של מחלקה, <code>this</code> הוא מצביע למופע הנוכחי (האובייקט עצמו). שימושי כשיש clash בין שם שדה לשם פרמטר.",
-      "code": "class Circle {\nprivate:\n    double radius;\npublic:\n    void setRadius(double radius) {\n        this->radius = radius; // this->radius = field, radius = param\n    }\n    Circle& setR(double r) {\n        this->radius = r;\n        return *this; // method chaining!\n    }\n    double area() { return 3.14159 * radius * radius; }\n};\n\nint main() {\n    Circle c;\n    c.setRadius(5.0);\n    cout << c.area();\n}",
+      "explanation": "בתוך method של מחלקה, <code>this</code> הוא <strong>מצביע</strong> למופע הנוכחי — האובייקט עצמו. הוא מועבר אוטומטית לכל method ונותן גישה לכל שדות האובייקט.<br><br><strong>שלושה שימושים עיקריים:</strong><ul><li><strong>Name clash</strong> — כשיש שדה ופרמטר באותו שם: <code>this->radius = radius;</code></li><li><strong>Method chaining</strong> — החזרת <code>*this</code> כדי לאפשר שרשרת קריאות: <code>obj.setX(1).setY(2).setZ(3);</code></li><li><strong>Self-reference</strong> — להעביר את האובייקט עצמו לפונקציה אחרת</li></ul><br>טעות נפוצה: שימוש ב-<code>this</code> ב-static method — לא קיים שם כי static לא שייך לאובייקט ספציפי.",
+      "code": "// ── דוגמה 1: name clash resolution ──────────────────────\nclass Circle {\nprivate:\n    double radius;\npublic:\n    void setRadius(double radius) {\n        this->radius = radius; // this->radius = field, radius = param\n    }\n    double getRadius() const { return this->radius; }\n    double area() { return 3.14159 * radius * radius; }\n};\n\n// ── דוגמה 2: method chaining ──────────────────────────────\nclass Builder {\n    string name;\n    int age;\n    string city;\npublic:\n    Builder& setName(string n) { name = n;  return *this; }\n    Builder& setAge(int a)     { age = a;   return *this; }\n    Builder& setCity(string c) { city = c;  return *this; }\n    void build() { cout << name << \", \" << age << \", \" << city; }\n};\n\nint main() {\n    Builder b;\n    b.setName(\"Alice\").setAge(30).setCity(\"Tel Aviv\").build();\n    // Alice, 30, Tel Aviv\n}\n\n// ── דוגמה 3: this בהשוואה ────────────────────────────────\nclass Node {\npublic:\n    int value;\n    bool isSameAs(const Node* other) {\n        return this == other; // am I the same object?\n    }\n};",
       "quiz": [
         {
           "question": "מה זה this?",
           "options": ["שם המחלקה", "מצביע לאובייקט הנוכחי", "ה-constructor", "פונקציה גלובלית"],
           "correct": 1
+        },
+        {
+          "question": "מה מחזירים כדי לאפשר method chaining?",
+          "options": ["void", "nullptr", "*this", "this"],
+          "correct": 2
+        },
+        {
+          "question": "האם ניתן להשתמש ב-this בתוך static method?",
+          "options": ["כן תמיד", "לא — static method אין אובייקט ספציפי", "כן, אבל רק לקריאה", "רק אם ה-method הוא const"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "כתוב מחלקה Counter עם שדה count. הוסף פונקציה increment() שמשתמשת ב-this כדי להגדיל את count.",
-        "solution": "class Counter {\npublic:\n    int count = 0;\n    void increment() { this->count++; }\n    int get() { return this->count; }\n};\nint main() {\n    Counter c;\n    c.increment();\n    c.increment();\n    cout << c.get(); // 2\n}"
+        "prompt": "כתוב מחלקה Counter עם שדה count. הוסף פונקציה increment() שמשתמשת ב-this, ופונקציה add(int n) שמחזירה *this לאפשר chaining: c.add(5).add(3).add(2).",
+        "solution": "class Counter {\npublic:\n    int count = 0;\n    Counter& increment() { this->count++; return *this; }\n    Counter& add(int n)   { this->count += n; return *this; }\n    int get() { return this->count; }\n};\n\nint main() {\n    Counter c;\n    c.add(5).add(3).add(2);\n    cout << c.get(); // 10\n}"
       }
+    }
+  ],
+  "summary": "שבוע 1 מכסה את יסודות OOP: ארגון קוד סביב אובייקטים עם encapsulation, inheritance ו-polymorphism. למדנו syntax בסיסי של class עם access specifiers (public/private/protected), וכיצד struct שונה מ-class. העברת פרמטרים by value יוצרת עותק (שינויים לא משפיעים על מקור), ואילו by reference נותן גישה ישירה (שינויים כן משפיעים). The this pointer מצביע לאובייקט הנוכחי ושימושי ב-name clash ו-method chaining.",
+  "weekQuiz": [
+    {
+      "question": "מה ההבדל העיקרי בין by value ל-by reference?",
+      "options": ["by value מהיר יותר תמיד", "by reference שינויים משפיעים על המקור, by value לא", "by reference לא עובד עם int", "אין הבדל"],
+      "correct": 1
+    },
+    {
+      "question": "מחלקה עם private שדה x. כיצד נחשוף אותו לקריאה בלבד?",
+      "options": ["נהפוך אותו ל-public", "נוסיף getter method", "נשתמש ב-friend", "נשנה ל-struct"],
+      "correct": 1
+    },
+    {
+      "question": "אילו שלושה עקרונות מהווים את עמודי התווך של OOP?",
+      "options": ["Variables, Functions, Arrays", "Encapsulation, Inheritance, Polymorphism", "Classes, Objects, Pointers", "Public, Private, Protected"],
+      "correct": 1
+    },
+    {
+      "question": "void f(int& x, int y) { x = 10; y = 20; } int main() { int a=1, b=2; f(a,b); cout<<a<<b; } — מה יודפס?",
+      "options": ["12", "102", "1020", "202"],
+      "correct": 1
     }
   ]
 }

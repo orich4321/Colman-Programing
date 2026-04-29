@@ -5,87 +5,165 @@
     {
       "id": "3.1",
       "title": "Error Handling — Exceptions",
-      "explanation": "C++ משתמש ב-<strong>exceptions</strong> לטיפול בשגיאות. <code>throw</code> זורק exception, <code>try/catch</code> תופס אותו.",
-      "code": "double divide(double a, double b) {\n    if (b == 0)\n        throw runtime_error(\"Division by zero!\");\n    return a / b;\n}\n\nint main() {\n    try {\n        cout << divide(10, 2);  // 5\n        cout << divide(10, 0);  // throws!\n    } catch (const runtime_error& e) {\n        cout << \"Error: \" << e.what();\n    }\n}",
+      "explanation": "C++ משתמש ב-<strong>exceptions</strong> לטיפול בשגיאות ב-runtime. <code>throw</code> זורק exception (כל טיפוס), <code>try</code> מגדיר בלוק שמוגן, ו-<code>catch</code> תופס exception ומטפל בו. כאשר exception נזרק, הריצה קופצת ישירות ל-catch המתאים — כל קוד בדרך מדולג.<br><br>C++ מספקת היררכיית exceptions מובנית: <code>std::exception</code> → <code>std::runtime_error</code>, <code>std::logic_error</code>, <code>std::bad_alloc</code> וכד'. מומלץ לרשת מ-<code>std::exception</code> כשיוצרים exception מותאם אישית.<br><br>כלל זהב: זרקו exceptions רק עבור מצבים חריגים (שגיאות אמיתיות), לא לבקרת זרימה רגילה. stack unwinding — כשexception נזרק, destructors של כל האובייקטים ה-local נקראים אוטומטית.",
+      "code": "// ── דוגמה 1: try/catch בסיסי ─────────────────────────────\n#include <stdexcept>\n\ndouble divide(double a, double b) {\n    if (b == 0)\n        throw std::runtime_error(\"Division by zero!\");\n    return a / b;\n}\n\nint main() {\n    try {\n        cout << divide(10, 2);  // 5\n        cout << divide(10, 0);  // throws!\n        cout << \"never reached\";\n    } catch (const std::runtime_error& e) {\n        cout << \"Error: \" << e.what();\n    }\n}\n\n// ── דוגמה 2: multiple catch blocks ──────────────────────\nvoid process(int x) {\n    if (x < 0)  throw std::invalid_argument(\"Negative!\");\n    if (x > 100) throw std::out_of_range(\"Too large!\");\n    if (x == 0)  throw 42; // throwing int (not recommended)\n}\n\nint main() {\n    try {\n        process(-5);\n    } catch (const std::invalid_argument& e) {\n        cout << \"Invalid: \" << e.what();\n    } catch (const std::out_of_range& e) {\n        cout << \"Range: \" << e.what();\n    } catch (...) { // catch all\n        cout << \"Unknown error\";\n    }\n}\n\n// ── דוגמה 3: custom exception ────────────────────────────\nclass InsufficientFunds : public std::exception {\n    double amount;\npublic:\n    InsufficientFunds(double a) : amount(a) {}\n    const char* what() const noexcept override {\n        return \"Insufficient funds\";\n    }\n    double getAmount() const { return amount; }\n};\n\nvoid withdraw(double balance, double amount) {\n    if (amount > balance)\n        throw InsufficientFunds(amount - balance);\n}",
       "quiz": [
         {
           "question": "איזה keyword זורק exception?",
           "options": ["catch", "error", "throw", "raise"],
           "correct": 2
+        },
+        {
+          "question": "מה קורה לאובייקטים local כשexception נזרק (stack unwinding)?",
+          "options": ["הם נשארים בזיכרון לנצח", "destructors שלהם נקראים אוטומטית", "הם נמחקים ללא destructor", "שגיאת segfault"],
+          "correct": 1
+        },
+        {
+          "question": "catch(...) תופס:",
+          "options": ["רק exceptions מטיפוס int", "רק std::exception ונגזרות", "כל exception מכל טיפוס", "לא תופס כלום"],
+          "correct": 2
+        },
+        {
+          "question": "מה כלל זהב לשימוש ב-exceptions?",
+          "options": ["להשתמש בהם לכל סוגי בקרת זרימה", "רק עבור מצבים חריגים ושגיאות אמיתיות", "תמיד throw int", "להשתמש רק ב-catch(...)"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "כתוב פונקציה sqrt_safe שמקבלת double, זורקת exception אם הערך שלילי, ומחזירה את השורש.",
-        "solution": "#include <cmath>\ndouble sqrt_safe(double x) {\n    if (x < 0) throw runtime_error(\"Negative input\");\n    return sqrt(x);\n}"
+        "prompt": "כתוב פונקציה sqrt_safe שמקבלת double, זורקת invalid_argument אם הערך שלילי, ומחזירה את השורש. כתוב גם כלאס NegativeInputException מותאם אישית.",
+        "solution": "#include <cmath>\n#include <stdexcept>\n\nclass NegativeInputException : public std::exception {\n    double value;\npublic:\n    NegativeInputException(double v) : value(v) {}\n    const char* what() const noexcept override {\n        return \"Negative input not allowed\";\n    }\n};\n\ndouble sqrt_safe(double x) {\n    if (x < 0) throw NegativeInputException(x);\n    return sqrt(x);\n}\n\nint main() {\n    try {\n        cout << sqrt_safe(9.0);  // 3\n        cout << sqrt_safe(-4.0); // throws!\n    } catch (const NegativeInputException& e) {\n        cout << e.what();\n    }\n}"
       }
     },
     {
       "id": "3.2",
       "title": "Object Auto-Casting (Implicit Conversion)",
-      "explanation": "C++ יכול להמיר אוטומטית טיפוסים כשיש constructor מתאים עם פרמטר אחד. ניתן למנוע המרה אוטומטית עם <code>explicit</code>.",
-      "code": "class Celsius {\npublic:\n    double value;\n    Celsius(double v) : value(v) {} // implicit conversion enabled\n};\n\nvoid printTemp(Celsius t) {\n    cout << t.value << \"°C\" << endl;\n}\n\nint main() {\n    printTemp(36.6);   // double auto-converts to Celsius\n    printTemp(Celsius(100.0)); // explicit also works\n}\n\n// With explicit:\nclass Safe {\npublic:\n    explicit Safe(int x) {}\n};\n// Safe s = 5; // ERROR with explicit",
+      "explanation": "C++ יכול להמיר אוטומטית טיפוסים כשיש constructor מתאים עם פרמטר אחד. לדוגמה, אם <code>Celsius</code> מקבל <code>double</code>, ניתן להעביר double במקום Celsius.<br><br>המרה אוטומטית לפעמים נוחה, אך עשויה לגרום לבאגים עדינים כשמתרחשת המרה בלתי צפויה. כדי למנוע זאת, משתמשים ב-<code>explicit</code> לפני ה-constructor — אז ההמרה תהיה חייבת להיות מפורשת.<br><br>כלל מנחה: הוסיפו <code>explicit</code> לכל constructor עם פרמטר אחד, אלא אם ההמרה האוטומטית היא בכוונה ומובנת לכולם.",
+      "code": "// ── דוגמה 1: implicit conversion ────────────────────────\nclass Celsius {\npublic:\n    double value;\n    Celsius(double v) : value(v) {} // allows implicit conversion\n};\n\nvoid printTemp(Celsius t) {\n    cout << t.value << \"C\" << endl;\n}\n\nint main() {\n    printTemp(36.6);          // double auto-converts to Celsius!\n    printTemp(Celsius(100.0)); // explicit also works\n}\n\n// ── דוגמה 2: explicit — מניעת המרה אוטומטית ──────────────\nclass Safe {\n    int x;\npublic:\n    explicit Safe(int val) : x(val) {}\n    int get() const { return x; }\n};\n\nvoid useIt(Safe s) { cout << s.get(); }\n\nint main() {\n    // useIt(5);      // ERROR with explicit!\n    useIt(Safe(5)); // OK — explicit conversion\n    Safe s = Safe(10); // OK\n    // Safe s2 = 10;  // ERROR with explicit!\n}\n\n// ── דוגמה 3: conversion operator ────────────────────────\nclass Fraction {\n    int num, den;\npublic:\n    Fraction(int n, int d) : num(n), den(d) {}\n    // Convert Fraction -> double\n    operator double() const {\n        return static_cast<double>(num) / den;\n    }\n};\n\nint main() {\n    Fraction f(1, 3);\n    double d = f;        // uses conversion operator\n    cout << d;           // 0.333...\n    cout << f + 0.5;     // auto-converts f to double!\n}",
       "quiz": [
         {
           "question": "מה ה-keyword שמונע implicit conversion?",
           "options": ["private", "const", "explicit", "static"],
           "correct": 2
+        },
+        {
+          "question": "מתי implicit conversion יכולה לגרום לבעיה?",
+          "options": ["תמיד", "כשהמרה לא צפויה מתרחשת בשקט", "רק עם double", "כשהparam הוא pointer"],
+          "correct": 1
+        },
+        {
+          "question": "מה conversion operator?",
+          "options": ["constructor המקבל טיפוס אחר", "operator T() שממיר אובייקט לטיפוס T", "cast function", "template function"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "צור מחלקה Meter עם double value. הוסף constructor שמאפשר המרה אוטומטית מ-double.",
-        "solution": "class Meter {\npublic:\n    double value;\n    Meter(double v) : value(v) {}\n};\nvoid print(Meter m) { cout << m.value << \"m\"; }\nint main() { print(5.0); } // auto-converts"
+        "prompt": "צור מחלקה Meter עם double value. הוסף constructor שמאפשר המרה אוטומטית מ-double, ו-conversion operator ל-double. בנוסף, צור Kilometer עם explicit constructor.",
+        "solution": "class Meter {\npublic:\n    double value;\n    Meter(double v) : value(v) {}  // implicit allowed\n    operator double() const { return value; }\n};\n\nclass Kilometer {\npublic:\n    double value;\n    explicit Kilometer(double v) : value(v) {} // no auto-convert\n    Meter toMeters() const { return Meter(value * 1000); }\n};\n\nvoid printDist(Meter m) { cout << m.value << \"m\"; }\n\nint main() {\n    printDist(5.0);      // auto: double->Meter OK\n    // printDist(5.0);   // would NOT auto-convert Km->Meter\n    Kilometer km(2.5);\n    printDist(km.toMeters()); // 2500m\n}"
       }
     },
     {
       "id": "3.3",
       "title": "Const",
-      "explanation": "<code>const</code> מונע שינוי. שימושים: <ul><li><strong>const variable</strong> — ערך קבוע</li><li><strong>const parameter</strong> — הפונקציה לא תשנה את הפרמטר</li><li><strong>const method</strong> — ה-method לא משנה את האובייקט (suffix <code>const</code>)</li></ul>",
-      "code": "class Circle {\n    double radius;\npublic:\n    Circle(double r) : radius(r) {}\n    double getRadius() const { return radius; } // const method\n    double area() const { return 3.14159 * radius * radius; }\n    // void bad() const { radius = 0; } // ERROR!\n};\n\nvoid printArea(const Circle& c) { // const reference — no copy, no modify\n    cout << c.area();\n}",
+      "explanation": "<code>const</code> מבטיח שערך לא ישתנה. ב-C++ יש כמה מקומות שונים שבהם ניתן להשתמש בו:<ul><li><strong>const variable</strong>: <code>const int MAX = 100;</code></li><li><strong>const parameter</strong>: הפונקציה לא תשנה את הפרמטר (בעיקר עם reference)</li><li><strong>const method</strong>: ה-method לא משנה את האובייקט (suffix <code>const</code>) — <em>חובה</em> כדי לקרוא לו על אובייקט const</li><li><strong>const return</strong>: מונע שינוי של ערך מוחזר</li></ul><br>חשוב: על אובייקט <code>const</code> ניתן לקרוא <strong>רק</strong> ל-methods שמסומנות <code>const</code>. <code>mutable</code> keyword מאפשר לשנות שדה ספציפי גם בתוך const method (למשל cache).",
+      "code": "// ── דוגמה 1: const method ────────────────────────────────\nclass Circle {\n    double radius;\npublic:\n    Circle(double r) : radius(r) {}\n    double getRadius() const { return radius; }    // const OK\n    double area()      const { return 3.14159 * radius * radius; } // const OK\n    void setRadius(double r)  { radius = r; }      // non-const\n    // void bad() const { radius = 0; }            // ERROR!\n};\n\nvoid printArea(const Circle& c) { // const reference\n    cout << c.area();             // OK: area() is const\n    // c.setRadius(5);            // ERROR: setRadius is not const\n}\n\n// ── דוגמה 2: const pointer ───────────────────────────────\nint x = 5, y = 10;\n\nconst int* p1 = &x;  // pointer to const — can't change *p1\n// *p1 = 6;          // ERROR\np1 = &y;             // OK — pointer itself can change\n\nint* const p2 = &x;  // const pointer — can't change p2\n*p2 = 6;             // OK — value can change\n// p2 = &y;          // ERROR — pointer can't change\n\nconst int* const p3 = &x; // both const\n\n// ── דוגמה 3: mutable ─────────────────────────────────────\nclass ExpensiveCalc {\n    int data;\n    mutable int cachedResult; // can change even in const method\n    mutable bool cacheValid = false;\npublic:\n    ExpensiveCalc(int d) : data(d), cachedResult(0) {}\n    int getResult() const {\n        if (!cacheValid) {\n            cachedResult = data * data; // OK: mutable\n            cacheValid = true;\n        }\n        return cachedResult;\n    }\n};",
       "quiz": [
         {
           "question": "מה מאפשר לקרוא ל-method על אובייקט const?",
           "options": ["ה-method מוגדר כ-public", "ה-method מוגדר כ-const", "ה-method מוגדר כ-static", "לא ניתן"],
           "correct": 1
+        },
+        {
+          "question": "const int* p — מה const?",
+          "options": ["המצביע עצמו", "הערך שאליו מצביע p", "שניהם", "לא מוגדר"],
+          "correct": 1
+        },
+        {
+          "question": "מה keyword מאפשר לשנות שדה בתוך const method?",
+          "options": ["volatile", "mutable", "static", "const_cast"],
+          "correct": 1
+        },
+        {
+          "question": "void f(const string& s) — מה היתרון?",
+          "options": ["אי אפשר לשנות s, ולא נוצרת עותק", "s נמחק אחרי הפונקציה", "s מועתק אוטומטית", "ביצועים גרועים יותר"],
+          "correct": 0
         }
       ],
       "exercise": {
-        "prompt": "הוסף ל-Rectangle (width, height) פונקציה const area() שמחזירה שטח.",
-        "solution": "class Rectangle {\n    double width, height;\npublic:\n    Rectangle(double w, double h) : width(w), height(h) {}\n    double area() const { return width * height; }\n};"
+        "prompt": "הוסף ל-Rectangle (width, height) פונקציות: (1) area() const, (2) perimeter() const, (3) scale(double factor) non-const שמגדיל את הממדים.",
+        "solution": "class Rectangle {\n    double width, height;\npublic:\n    Rectangle(double w, double h) : width(w), height(h) {}\n    double area()      const { return width * height; }\n    double perimeter() const { return 2 * (width + height); }\n    void scale(double factor) {\n        width  *= factor;\n        height *= factor;\n    }\n};\n\nvoid printInfo(const Rectangle& r) {\n    cout << \"Area: \" << r.area() << \" Perimeter: \" << r.perimeter();\n    // r.scale(2); // ERROR: scale is not const\n}"
       }
     },
     {
       "id": "3.4",
       "title": "Static Variables",
-      "explanation": "<strong>static field</strong> — שייך למחלקה, לא לאובייקט ספציפי. כל המופעים חולקים אותו.<br><strong>static method</strong> — ניתן לקרוא לו ללא אובייקט, אין גישה ל-this.",
-      "code": "class Counter {\nstatic int count; // shared across all instances\npublic:\n    Counter() { count++; }\n    ~Counter() { count--; }\n    static int getCount() { return count; } // no 'this'\n};\n\nint Counter::count = 0; // must initialize outside!\n\nint main() {\n    Counter a, b;\n    cout << Counter::getCount(); // 2\n    {\n        Counter c;\n        cout << Counter::getCount(); // 3\n    } // c destroyed here\n    cout << Counter::getCount(); // 2\n}",
+      "explanation": "<strong>static field</strong> — שייך למחלקה עצמה, לא לאובייקט ספציפי. כל המופעים חולקים את אותו static field. חייבים לאתחל אותו <em>מחוץ</em> למחלקה בקובץ ה-.cpp.<br><br><strong>static method</strong> — ניתן לקרוא לו ללא אובייקט (<code>ClassName::method()</code>), אין לו גישה ל-<code>this</code>, ויכול לגשת רק לשדות static.<br><br>שימושים נפוצים: counter של מופעים, singleton pattern, factory methods, utility functions שקשורות לוגית למחלקה אך לא לאובייקט ספציפי.",
+      "code": "// ── דוגמה 1: static counter ──────────────────────────────\nclass Counter {\n    static int count; // shared across all instances\npublic:\n    Counter()  { count++; cout << \"Created: \" << count << endl; }\n    ~Counter() { count--; cout << \"Destroyed: \" << count << endl; }\n    static int getCount() { return count; } // no 'this'\n};\n\nint Counter::count = 0; // MUST initialize outside!\n\nint main() {\n    Counter a, b;\n    cout << Counter::getCount(); // 2\n    {\n        Counter c;\n        cout << Counter::getCount(); // 3\n    } // c destroyed\n    cout << Counter::getCount(); // 2\n}\n\n// ── דוגמה 2: static constant ─────────────────────────────\nclass Circle {\npublic:\n    static const double PI; // static constant\n    double radius;\n    Circle(double r) : radius(r) {}\n    double area() const { return PI * radius * radius; }\n};\nconst double Circle::PI = 3.14159265;\n\n// ── דוגמה 3: static factory method ──────────────────────\nclass Color {\n    int r, g, b;\npublic:\n    Color(int r, int g, int b) : r(r), g(g), b(b) {}\n    static Color red()   { return Color(255, 0,   0  ); }\n    static Color green() { return Color(0,   255, 0  ); }\n    static Color blue()  { return Color(0,   0,   255); }\n    void print() { cout << r << \",\" << g << \",\" << b; }\n};\n\nint main() {\n    Color c = Color::red(); // factory method\n    c.print();              // 255,0,0\n}",
       "quiz": [
         {
           "question": "איפה מאתחלים static field של מחלקה?",
           "options": ["בתוך ה-constructor", "בתוך המחלקה", "מחוץ למחלקה בקובץ ה-.cpp", "לא צריך אתחול"],
           "correct": 2
+        },
+        {
+          "question": "האם static method יכול לגשת ל-this?",
+          "options": ["כן", "לא — static method אין אובייקט ספציפי", "כן אם ה-method הוא const", "רק אם מוגדר כ-public"],
+          "correct": 1
+        },
+        {
+          "question": "כיצד קוראים ל-static method ללא אובייקט?",
+          "options": ["method()", "static::method()", "ClassName::method()", "class.method()"],
+          "correct": 2
         }
       ],
       "exercise": {
-        "prompt": "הוסף ל-Student שדה static שסופר את מספר הסטודנטים שנוצרו.",
-        "solution": "class Student {\nstatic int total;\npublic:\n    Student() { total++; }\n    static int getTotal() { return total; }\n};\nint Student::total = 0;"
+        "prompt": "הוסף ל-Student שדה static שסופר את מספר הסטודנטים, ו-static method getTotal(). הוסף גם static const double PASSING_GRADE = 60.0.",
+        "solution": "class Student {\n    string name;\n    double grade;\n    static int total;\npublic:\n    static const double PASSING_GRADE;\n    Student(string n, double g) : name(n), grade(g) { total++; }\n    ~Student() { total--; }\n    static int getTotal() { return total; }\n    bool isPassing() const { return grade >= PASSING_GRADE; }\n};\nint Student::total = 0;\nconst double Student::PASSING_GRADE = 60.0;\n\nint main() {\n    Student s1(\"Alice\", 85), s2(\"Bob\", 45);\n    cout << Student::getTotal(); // 2\n    cout << s1.isPassing();      // 1\n    cout << s2.isPassing();      // 0\n}"
       }
     },
     {
       "id": "3.5",
       "title": "Friend",
-      "explanation": "הכרזת <code>friend</code> מאפשרת לפונקציה או מחלקה חיצונית גישה לחברים private/protected. <strong>Friend לא מוריש ואינו סימטרי.</strong>",
-      "code": "class BankAccount {\n    double balance; // private\n    friend void audit(const BankAccount& acc); // grant access\npublic:\n    BankAccount(double b) : balance(b) {}\n};\n\nvoid audit(const BankAccount& acc) {\n    cout << \"Balance: \" << acc.balance; // can access private!\n}\n\nint main() {\n    BankAccount acct(1000.0);\n    audit(acct); // Balance: 1000\n}",
+      "explanation": "הכרזת <code>friend</code> מאפשרת לפונקציה או מחלקה חיצונית גישה לחברים private/protected. Friend לא הוריש ואינו סימטרי — אם A הוא friend של B, זה לא אומר ש-B הוא friend של A.<br><br>השימוש ב-friend נחשב שבירה חלקית של encapsulation, ולכן יש להשתמש בו בזהירות. שימוש לגיטימי נפוץ: overloading של <code>&lt;&lt;</code> כ-friend function, ובדיקות (unit tests) שצריכות גישה לפרטים פנימיים.<br><br>עיקרון: השתמשו ב-friend <em>רק</em> כשאין חלופה סבירה אחרת. לעיתים קרובות, getter/setter ציבורי הוא פתרון טוב יותר.",
+      "code": "// ── דוגמה 1: friend function ─────────────────────────────\nclass BankAccount {\n    double balance; // private\n    string owner;\n    friend void audit(const BankAccount& acc); // grant access\npublic:\n    BankAccount(string o, double b) : owner(o), balance(b) {}\n};\n\nvoid audit(const BankAccount& acc) {\n    // can access private members!\n    cout << acc.owner << \": \" << acc.balance;\n}\n\nint main() {\n    BankAccount acct(\"Alice\", 1000.0);\n    audit(acct); // Alice: 1000\n}\n\n// ── דוגמה 2: friend class ────────────────────────────────\nclass Engine {\n    int horsepower;\n    friend class Mechanic; // Mechanic can access Engine's privates\npublic:\n    Engine(int hp) : horsepower(hp) {}\n};\n\nclass Mechanic {\npublic:\n    void tune(Engine& e) {\n        e.horsepower += 50; // OK: Mechanic is friend of Engine\n        cout << \"Tuned to \" << e.horsepower << \" HP\";\n    }\n};\n\n// ── דוגמה 3: friend ל-operator<< ────────────────────────\nclass Point {\n    double x, y;\n    friend ostream& operator<<(ostream& os, const Point& p);\npublic:\n    Point(double x, double y) : x(x), y(y) {}\n};\n\nostream& operator<<(ostream& os, const Point& p) {\n    os << \"(\" << p.x << \", \" << p.y << \")\";\n    return os;\n}\n\nint main() {\n    Point p(3, 4);\n    cout << p << endl; // (3, 4)\n}",
       "quiz": [
         {
           "question": "האם friend function היא member של המחלקה?",
           "options": ["כן", "לא", "תלוי בהגדרה", "רק אם מוגדרת בתוך המחלקה"],
           "correct": 1
+        },
+        {
+          "question": "אם A הוא friend של B, האם B הוא אוטומטית friend של A?",
+          "options": ["כן", "לא — friend אינו סימטרי", "תלוי בקומפיילר", "כן אם שניהם public"],
+          "correct": 1
+        },
+        {
+          "question": "מה השימוש הנפוץ ביותר ב-friend?",
+          "options": ["לגשת ל-static methods", "overloading של operator<<", "ירושה", "exception handling"],
+          "correct": 1
         }
       ],
       "exercise": {
-        "prompt": "צור מחלקה Secret עם שדה private string data. הוסף friend function reveal() שמדפיסה אותו.",
-        "solution": "class Secret {\n    string data;\n    friend void reveal(const Secret& s);\npublic:\n    Secret(string d) : data(d) {}\n};\nvoid reveal(const Secret& s) { cout << s.data; }\nint main() { Secret s(\"hello\"); reveal(s); }"
+        "prompt": "צור מחלקה Secret עם שדה private string data. הוסף: (1) friend function reveal() שמדפיסה את data, (2) friend class Inspector שיכולה לשנות את data.",
+        "solution": "class Inspector; // forward declaration\n\nclass Secret {\n    string data;\n    friend void reveal(const Secret& s);\n    friend class Inspector;\npublic:\n    Secret(string d) : data(d) {}\n};\n\nvoid reveal(const Secret& s) {\n    cout << \"Secret: \" << s.data;\n}\n\nclass Inspector {\npublic:\n    void modify(Secret& s, string newData) {\n        s.data = newData; // OK: Inspector is friend\n    }\n};\n\nint main() {\n    Secret s(\"hello world\");\n    reveal(s); // Secret: hello world\n    Inspector i;\n    i.modify(s, \"new secret\");\n    reveal(s); // Secret: new secret\n}"
       }
+    }
+  ],
+  "summary": "שבוע 3 עוסק בכלים מתקדמים: exceptions לטיפול בשגיאות runtime עם throw/try/catch, implicit conversion ו-explicit לשליטה בהמרות טיפוסים, const לאכיפת immutability ב-variables/methods/parameters, static לשדות ומתודות שייכים למחלקה לא לאובייקט, ו-friend לגישה מבוקרת ל-private members. כל אחד מהכלים הללו משפר את בטיחות הקוד וניהול המשאבים.",
+  "weekQuiz": [
+    {
+      "question": "מה ההבדל בין static field ל-regular field?",
+      "options": ["static תמיד 0", "static שייך למחלקה ומשותף לכל המופעים", "static לא ניתן לשינוי", "regular field מהיר יותר"],
+      "correct": 1
+    },
+    {
+      "question": "void f(const MyClass& obj) — מה ניתן לעשות עם obj בתוך f?",
+      "options": ["לשנות שדות", "רק לקרוא ל-const methods", "לקרוא ל-delete", "הכל"],
+      "correct": 1
+    },
+    {
+      "question": "מה explicit constructor מונע?",
+      "options": ["יצירת אובייקט", "implicit type conversion", "copy construction", "default construction"],
+      "correct": 1
     }
   ]
 }
