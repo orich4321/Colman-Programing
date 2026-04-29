@@ -1,105 +1,209 @@
 {
-  "title": "ירושה מרובה",
-  "description": "Multiple inheritance, common ancestor, diamond of death, virtual inheritance",
+  "title": "תבניות — Templates",
+  "description": "Template functions, template classes, template specialization, non-type parameters",
   "topics": [
     {
       "id": "7.1",
-      "title": "Permissions and Inheritance",
-      "explanation": "Access specifiers בירושה קובעים מה ה-Derived חושף לעולם החיצוני. הם משפיעים על ה-<em>access level</em> שהדרייבד מציג, לא על מה שהדרייבד עצמו רואה.<br><br>חוקים:<ul><li><code>public</code> inheritance: public→public, protected→protected, private→לא נגיש</li><li><code>protected</code> inheritance: public→protected, protected→protected, private→לא נגיש</li><li><code>private</code> inheritance: הכל הופך private (implements-in-terms-of)</li></ul><br>הנפוץ ביותר הוא <code>public</code> — לירושה of interface. <code>private</code> inheritance מייצגת implement-in-terms-of (לא is-a) — לרוב עדיף composition.",
-      "code": "// ── דוגמה 1: השוואת access modes ────────────────────────\nclass Base {\npublic:    int pub = 1;\nprotected: int pro = 2;\nprivate:   int pri = 3; // never accessible in derived\n};\n\nclass D_public    : public    Base {}; // pub=public,  pro=protected\nclass D_protected : protected Base {}; // pub=prot,   pro=protected\nclass D_private   : private   Base {}; // pub=private, pro=private\n\nint main() {\n    D_public d1;\n    cout << d1.pub;   // OK — still public\n    // cout << d1.pro; // ERROR — protected\n\n    D_protected d2;\n    // cout << d2.pub; // ERROR — now protected\n\n    D_private d3;\n    // cout << d3.pub; // ERROR — now private\n}\n\n// ── דוגמה 2: restoring access ────────────────────────────\nclass Derived2 : private Base {\npublic:\n    using Base::pub; // restore pub to public in Derived2\n};\n\nint main() {\n    Derived2 d;\n    cout << d.pub; // OK — restored\n}\n\n// ── דוגמה 3: private inheritance as implement-in-terms-of\nclass Stack : private vector<int> { // NOT is-a! implements using vector\npublic:\n    void push(int x)   { push_back(x); }  // delegate\n    void pop()         { pop_back(); }\n    int  top() const   { return back(); }\n    bool empty() const { return vector<int>::empty(); }\n    // size(), at(), etc. are hidden — not part of Stack interface\n};",
+      "title": "Template Functions — פונקציות גנריות",
+      "explanation": "<strong>מה זה Template?</strong><br>דמיין שאתה כותב פונקציה שמוצאת את הגדול מבין שני מספרים. תכתוב אחת ל-<code>int</code>, אחת ל-<code>double</code>, אחת ל-<code>float</code>... זה משעמם ומסוכן — אם תמצא באג, תצטרך לתקן בכל המקומות.<br><br><strong>Templates פותרות בדיוק את הבעיה הזו.</strong> במקום לכתוב פונקציה לכל טיפוס, כותבים פונקציה <em>אחת</em> עם פרמטר-טיפוס שנקרא <code>T</code>. הקומפיילר מייצר אוטומטית גרסה ספציפית לכל טיפוס שאתה משתמש בו — תהליך שנקרא <strong>instantiation</strong>.<br><br><strong>Syntax בסיסי:</strong><br><code>template&lt;typename T&gt;</code> — שורה זו אומרת \"הפונקציה הבאה עובדת עם טיפוס כלשהו שנקרא T\".<br>אפשר גם לכתוב <code>template&lt;class T&gt;</code> — זה זהה לחלוטין, <code>typename</code> ו-<code>class</code> שקולים כאן.<br><br><strong>איך הקומפיילר מטפל ב-Templates:</strong><br>כשכותבים <code>maxOf(3, 7)</code>, הקומפיילר מזהה שהטיפוס הוא <code>int</code> ומייצר גרסת <code>maxOf&lt;int&gt;</code>. כשכותבים <code>maxOf(3.14, 2.72)</code>, הוא מייצר גרסת <code>maxOf&lt;double&gt;</code>. זה קורה בזמן קומפילציה — אין overhead בזמן ריצה!<br><br><strong>⚠ שגיאה נפוצה:</strong> Template code חייב להיות ב-<strong>header file</strong> (.h), לא בקובץ .cpp נפרד! הסיבה: הקומפיילר צריך לראות את ההגדרה המלאה בזמן שהוא עושה instantiation. אם תשים את ההגדרה ב-.cpp ולא תכלול אותה, תקבל linker errors מבלבלות.<br><br><strong>⚠ שגיאה נפוצה:</strong> אם תכתוב <code>maxOf(1, 2.5)</code> — ת-<code>T</code> מנסה להיות גם <code>int</code> וגם <code>double</code> בו-זמנית, וזה שגיאה! הקומפיילר לא יעשה המרה אוטומטית בתוך template. הפתרון: <code>maxOf&lt;double&gt;(1, 2.5)</code> — לציין את הטיפוס מפורשות.",
+      "code": "// ── דוגמה 1: הפונקציה הכי פשוטה — maxOf ─────────────────\n#include <iostream>\nusing namespace std;\n\n// template<typename T> אומר: \"T יהיה הטיפוס שהמשתמש יבחר\"\ntemplate<typename T>\nT maxOf(T a, T b) {\n    return (a > b) ? a : b;\n}\n\nint main() {\n    cout << maxOf(3, 7) << endl;           // output: 7  (T=int)\n    cout << maxOf(3.14, 2.72) << endl;     // output: 3.14 (T=double)\n    cout << maxOf('a', 'z') << endl;       // output: z  (T=char)\n    // maxOf(1, 2.5);  // ERROR! T לא יכול להיות int וגם double\n    cout << maxOf<double>(1, 2.5) << endl; // OK: מציין T=double\n}\n\n// ── דוגמה 2: mySwap — החלפת שני ערכים ───────────────────\ntemplate<typename T>\nvoid mySwap(T& a, T& b) {   // קבלה ב-reference כדי לשנות את המקור!\n    T temp = a;              // שמור את a\n    a = b;                   // a = b\n    b = temp;                // b = הישן של a\n}\n\nint main() {\n    int x = 10, y = 20;\n    mySwap(x, y);\n    cout << x << \" \" << y << endl; // output: 20 10\n\n    string s1 = \"hello\", s2 = \"world\";\n    mySwap(s1, s2);\n    cout << s1 << \" \" << s2 << endl; // output: world hello\n}\n\n// ── דוגמה 3: שני פרמטרי-טיפוס שונים ────────────────────\n// T ו-U יכולים להיות טיפוסים שונים לחלוטין!\ntemplate<typename T, typename U>\nvoid printPair(T first, U second) {\n    cout << \"(\" << first << \", \" << second << \")\" << endl;\n}\n\nint main() {\n    printPair(42, 3.14);          // output: (42, 3.14)\n    printPair(\"name\", 100);       // output: (name, 100)\n    printPair(true, 'A');         // output: (1, A)\n}\n\n// ── דוגמה 4: template עם מערכים ──────────────────────────\ntemplate<typename T>\nvoid printArray(T arr[], int n) {\n    cout << \"[ \";\n    for (int i = 0; i < n; i++) {\n        cout << arr[i];\n        if (i < n - 1) cout << \", \";\n    }\n    cout << \" ]\" << endl;\n}\n\ntemplate<typename T>\nT sumArray(T arr[], int n) {\n    T total = T(); // אתחול ל-0 (או ריק לstring)\n    for (int i = 0; i < n; i++)\n        total += arr[i];\n    return total;\n}\n\nint main() {\n    int    nums[]   = {1, 2, 3, 4, 5};\n    double floats[] = {1.1, 2.2, 3.3};\n    printArray(nums, 5);      // output: [ 1, 2, 3, 4, 5 ]\n    printArray(floats, 3);    // output: [ 1.1, 2.2, 3.3 ]\n    cout << sumArray(nums, 5);   // output: 15\n    cout << sumArray(floats, 3); // output: 6.6\n}\n\n// ── דוגמה 5: WRONG vs RIGHT — שגיאה נפוצה ───────────────\n// WRONG: ניסיון להשוות שני טיפוסים שונים\n// template<typename T>\n// bool isEqual(T a, T b) { return a == b; }\n// isEqual(1, 1.0); // ERROR: T = int או double? לא ברור!\n\n// RIGHT: שני פרמטרים נפרדים\ntemplate<typename T, typename U>\nbool isEqualCast(T a, U b) {\n    return static_cast<double>(a) == static_cast<double>(b);\n}\n\nint main() {\n    cout << isEqualCast(1, 1.0) << endl;   // output: 1 (true)\n    cout << isEqualCast(2, 3.0) << endl;   // output: 0 (false)\n}",
       "quiz": [
         {
-          "question": "בירושה protected, מה קורה לחברים public של Base?",
-          "options": ["נשארים public", "הופכים protected", "הופכים private", "נמחקים"],
-          "correct": 1
-        },
-        {
-          "question": "בירושה private, מה נגיש מחוץ ל-Derived?",
-          "options": ["כל public של Base", "protected של Base", "כלום — הכל private ב-Derived", "protected ו-public"],
+          "question": "מתי הקומפיילר מייצר את קוד ה-template עבור טיפוס ספציפי?",
+          "options": [
+            "כשמגדירים את ה-template",
+            "כשמקשרים (linking) את הפרויקט",
+            "כשמשתמשים ב-template עם טיפוס ספציפי (instantiation)",
+            "בזמן ריצה"
+          ],
           "correct": 2
         },
         {
-          "question": "class Stack : private vector<int> — מה זה מייצג?",
-          "options": ["Stack is-a vector", "Stack implements-in-terms-of vector", "Stack מרחיב vector", "Stack מחליף vector"],
+          "question": "מה יקרה אם נכתוב: maxOf(1, 2.5) כש-T הוא פרמטר יחיד?",
+          "options": [
+            "יחזיר 2.5",
+            "שגיאת קומפילציה — T לא יכול להיות int וגם double",
+            "ימיר אוטומטית ל-double",
+            "ימיר אוטומטית ל-int"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "למה template code חייב להיות ב-header file?",
+          "options": [
+            "זה סתם convention — אפשר לשים ב-.cpp",
+            "הקומפיילר צריך לראות את ההגדרה המלאה בזמן instantiation",
+            "כי .cpp לא תומך ב-templates",
+            "כי linker לא מבין templates"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "מה ההבדל בין template<typename T> לבין template<class T>?",
+          "options": [
+            "typename מגביל לטיפוסים בסיסיים בלבד",
+            "class מגביל למחלקות בלבד",
+            "אין הבדל — שניהם זהים",
+            "typename הוא C++20 בלבד"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "מה יודפס? template<typename T> T addOne(T x){return x+1;} cout << addOne(5);",
+          "options": ["5", "6", "שגיאת קומפילציה", "undefined behavior"],
           "correct": 1
         }
       ],
-      "exercise": {
-        "prompt": "ממש D_private : private Base. הסבר מדוע לא ניתן לגשת ל-pub מחוץ ל-D_private. הוסף using לשחזר גישה ל-pub.",
-        "solution": "class Base {\npublic:\n    int pub = 10;\nprotected:\n    int pro = 20;\n};\n\nclass D_private : private Base {\npublic:\n    using Base::pub; // restore access to pub\n    int getProtected() { return pro; } // accessible internally\n};\n\nint main() {\n    D_private d;\n    cout << d.pub;          // OK: restored with 'using'\n    cout << d.getProtected(); // OK: through public method\n    // Without 'using Base::pub', d.pub would be ERROR!\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "כתוב template function בשם <code>myMin(a, b)</code> שמחזירה את הקטן מבין שני ערכים. בדוק עם int, double ו-char.",
+          "solution": "#include <iostream>\nusing namespace std;\n\ntemplate<typename T>\nT myMin(T a, T b) {\n    return (a < b) ? a : b;\n}\n\nint main() {\n    cout << myMin(3, 7) << endl;        // output: 3\n    cout << myMin(3.14, 2.72) << endl;  // output: 2.72\n    cout << myMin('z', 'a') << endl;    // output: a\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב template functions: (1) <code>sum(arr, n)</code> שמחשבת סכום מערך, (2) <code>contains(arr, n, val)</code> שמחזירה true אם val קיים במערך. בדוק עם int ו-string.",
+          "solution": "#include <iostream>\n#include <string>\nusing namespace std;\n\ntemplate<typename T>\nT sum(T arr[], int n) {\n    T total = T(); // אתחול ל-0 עבור מספרים\n    for (int i = 0; i < n; i++)\n        total += arr[i];\n    return total;\n}\n\ntemplate<typename T>\nbool contains(T arr[], int n, T val) {\n    for (int i = 0; i < n; i++)\n        if (arr[i] == val) return true;\n    return false;\n}\n\nint main() {\n    int nums[] = {1, 2, 3, 4, 5};\n    cout << sum(nums, 5) << endl;           // output: 15\n    cout << contains(nums, 5, 3) << endl;   // output: 1 (true)\n    cout << contains(nums, 5, 9) << endl;   // output: 0 (false)\n\n    string words[] = {\"apple\", \"banana\", \"cherry\"};\n    cout << contains(words, 3, string(\"banana\")) << endl; // output: 1\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב template function <code>bubbleSort(arr, n)</code> שממיינת מערך בכל טיפוס שתומך ב-<. הדגם עם int[] ו-double[]. הוסף גם <code>isSorted(arr, n)</code> שבודקת אם מסודר.",
+          "solution": "#include <iostream>\nusing namespace std;\n\ntemplate<typename T>\nvoid bubbleSort(T arr[], int n) {\n    for (int i = 0; i < n - 1; i++)\n        for (int j = 0; j < n - i - 1; j++)\n            if (arr[j] > arr[j+1]) {\n                T temp = arr[j];\n                arr[j] = arr[j+1];\n                arr[j+1] = temp;\n            }\n}\n\ntemplate<typename T>\nbool isSorted(T arr[], int n) {\n    for (int i = 0; i < n - 1; i++)\n        if (arr[i] > arr[i+1]) return false;\n    return true;\n}\n\ntemplate<typename T>\nvoid printArray(T arr[], int n) {\n    for (int i = 0; i < n; i++)\n        cout << arr[i] << \" \";\n    cout << endl;\n}\n\nint main() {\n    int nums[] = {5, 2, 8, 1, 9};\n    cout << \"Before: \"; printArray(nums, 5);\n    cout << \"Sorted? \" << isSorted(nums, 5) << endl; // 0\n    bubbleSort(nums, 5);\n    cout << \"After:  \"; printArray(nums, 5); // 1 2 5 8 9\n    cout << \"Sorted? \" << isSorted(nums, 5) << endl; // 1\n\n    double d[] = {3.3, 1.1, 2.2};\n    bubbleSort(d, 3);\n    printArray(d, 3); // 1.1 2.2 3.3\n    return 0;\n}"
+        }
+      ]
     },
     {
       "id": "7.2",
-      "title": "Multiple Inheritance",
-      "explanation": "C++ מאפשר לכיתה לרשת ממספר base classes. Syntax: <code>class C : public A, public B</code>. C מקבל את כל ה-members של A ו-B.<br><br>ירושה מרובה שימושית למימוש מספר interfaces (mixins). אנלוגיה: ברווז הוא גם Flyable וגם Swimmable — ירושה מרובה מאפשרת לממש זאת ישירות.<br><br>בעיות אפשריות: (1) name ambiguity — אם A ו-B מגדירות אותו שם, צריך לציין במפורש: <code>c.A::method()</code>; (2) diamond problem — נדון בנושא הבא.",
-      "code": "// ── דוגמה 1: multiple interface inheritance ──────────────\nclass Flyable {\npublic:\n    virtual void fly() { cout << \"Flying!\" << endl; }\n    virtual ~Flyable() {}\n};\n\nclass Swimmable {\npublic:\n    virtual void swim() { cout << \"Swimming!\" << endl; }\n    virtual ~Swimmable() {}\n};\n\nclass Walkable {\npublic:\n    virtual void walk() { cout << \"Walking!\" << endl; }\n    virtual ~Walkable() {}\n};\n\nclass Duck : public Flyable, public Swimmable, public Walkable {\npublic:\n    void quack() { cout << \"Quack!\" << endl; }\n    void fly()   override { cout << \"Duck flying!\" << endl; }\n};\n\nint main() {\n    Duck d;\n    d.fly();   // Duck flying!\n    d.swim();  // Swimming!\n    d.walk();  // Walking!\n    d.quack(); // Quack!\n\n    Flyable* f = &d;  // works!\n    f->fly();         // Duck flying! (dynamic binding)\n}\n\n// ── דוגמה 2: name ambiguity ──────────────────────────────\nclass A { public: void show() { cout << \"A\"; } };\nclass B { public: void show() { cout << \"B\"; } };\nclass C : public A, public B {};\n\nint main() {\n    C c;\n    // c.show(); // ERROR: ambiguous!\n    c.A::show(); // explicit: A\n    c.B::show(); // explicit: B\n}",
+      "title": "Template Specialization — התאמה לטיפוס ספציפי",
+      "explanation": "<strong>מה זה Template Specialization?</strong><br>לפעמים הפונקציה הגנרית לא עובדת טוב לטיפוס מסוים. לדוגמה: פונקציה שמשווה שני ערכים תעבוד מצוין ל-int, אבל עם <code>char*</code> (C-string) היא תשווה <em>כתובות זיכרון</em> ולא את הטקסט עצמו! זה בדיוק המקרה שצריך <strong>specialization</strong>.<br><br><strong>אנלוגיה:</strong> דמיין כיתה שלומדת נושא. ה-template הוא כלל הכיתה. ה-specialization הוא סטודנט מיוחד שמקבל הסבר שונה לאותו נושא כי הוא בא עם ידע קודם שונה.<br><br><strong>Syntax:</strong><br>ה-specialization מוגדרת עם <code>template&lt;&gt;</code> (סוגריים ריקים!) ואז שם הפונקציה עם הטיפוס הספציפי: <code>void print&lt;bool&gt;(bool val)</code>.<br><br><strong>partial vs full specialization:</strong><br>עם פונקציות, יש רק <strong>full specialization</strong> (מציין את כל הטיפוסים). עם מחלקות אפשר גם <strong>partial specialization</strong> (מציין רק חלק מהטיפוסים).<br><br><strong>⚠ שגיאה נפוצה:</strong> לבלבל בין overloading לבין specialization. overloading היא פונקציה חדשה לגמרי, specialization היא גרסה מיוחדת של ה-template הקיים. בפועל, עבור פונקציות, <strong>overloading עדיף על specialization</strong> כי הוא מתנהג יותר בצורה צפויה.<br><br><strong>⚠ שגיאה נפוצה:</strong> אם שוכחים את <code>template&lt;&gt;</code> לפני ה-specialization, הקומפיילר לא יבין שזה specialization ויטפל בה כפונקציה רגילה — גורם לבעיות דקות.",
+      "code": "// ── דוגמה 1: הבעיה — למה צריך specialization? ───────────\n#include <iostream>\n#include <cstring> // strcmp\nusing namespace std;\n\n// WRONG: עובד ל-int אבל שובר char*!\ntemplate<typename T>\nbool isEqual(T a, T b) {\n    return a == b; // עם char* זה משווה כתובות, לא טקסט!\n}\n\nint main() {\n    cout << isEqual(5, 5) << endl;    // output: 1 (נכון)\n    cout << isEqual(5, 6) << endl;    // output: 0 (נכון)\n    // char* a = \"hello\", *b = \"hello\";\n    // isEqual(a, b) — עשוי לתת false! (כתובות שונות)\n}\n\n// ── דוגמה 2: specialization ל-char* ─────────────────────\ntemplate<typename T>\nbool isEqualFixed(T a, T b) {\n    return a == b;\n}\n\n// full specialization — template<> עם סוגריים ריקים!\ntemplate<>\nbool isEqualFixed<const char*>(const char* a, const char* b) {\n    return strcmp(a, b) == 0; // השוואת טקסט אמיתית!\n}\n\nint main() {\n    cout << isEqualFixed(5, 5) << endl;       // output: 1 (גנרי)\n    const char* s1 = \"hello\";\n    const char* s2 = \"hello\";\n    cout << isEqualFixed(s1, s2) << endl;     // output: 1 (specialization!)\n}\n\n// ── דוגמה 3: specialization לbool ────────────────────────\ntemplate<typename T>\nvoid printValue(T val) {\n    cout << \"Value: \" << val << endl;\n}\n\n// specialization עבור bool — מדפיס \"true\"/\"false\" ולא 0/1\ntemplate<>\nvoid printValue<bool>(bool val) {\n    cout << \"Bool: \" << (val ? \"true\" : \"false\") << endl;\n}\n\n// specialization עבור const char* — מוסיף גרשיים\ntemplate<>\nvoid printValue<const char*>(const char* val) {\n    cout << \"String: \\\"\" << val << \"\\\"\" << endl;\n}\n\nint main() {\n    printValue(42);          // output: Value: 42   (גנרי)\n    printValue(3.14);        // output: Value: 3.14 (גנרי)\n    printValue(true);        // output: Bool: true  (specialization!)\n    printValue(false);       // output: Bool: false (specialization!)\n    printValue(\"hello\");     // output: String: \"hello\" (specialization!)\n}\n\n// ── דוגמה 4: overloading vs specialization ────────────────\n// גישה מועדפת: overloading במקום specialization לפונקציות\ntemplate<typename T>\nT myAbs(T x) {\n    return (x < 0) ? -x : x;\n}\n\n// overload לstring (specialization לא הגיוני כאן)\nstring myAbs(string s) {\n    return s; // strings לא מינוס — מחזיר כמו שהוא\n}\n\nint main() {\n    cout << myAbs(-5) << endl;       // output: 5\n    cout << myAbs(-3.14) << endl;    // output: 3.14\n    cout << myAbs(\"text\") << endl;   // output: text (overload)\n}",
       "quiz": [
         {
-          "question": "מה ה-syntax לירושה מרובה?",
-          "options": ["class C extends A, B", "class C : A, B", "class C : public A, public B", "class C(A, B)"],
+          "question": "מה ה-syntax הנכון לפני template specialization?",
+          "options": [
+            "template<typename T>",
+            "template<>",
+            "specialize<T>",
+            "template<specific>"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "למה צריך specialization ל-char* בפונקציית השוואה?",
+          "options": [
+            "char* מהיר יותר",
+            "char* == char* משווה כתובות זיכרון, לא תוכן הטקסט",
+            "char* לא נתמך ב-templates",
+            "אין צורך בspecialization"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "מה יודפס? template<typename T> void show(T x){cout<<x;} template<> void show<bool>(bool x){cout<<(x?\"yes\":\"no\");} show(true);",
+          "options": ["1", "true", "yes", "שגיאת קומפילציה"],
           "correct": 2
         },
         {
-          "question": "מה name ambiguity בירושה מרובה?",
-          "options": ["שם מחלקה ארוך מדי", "שתי Base classes מגדירות אותו שם — לא ברור מה לקרוא", "שגיאת קומפיילציה בכל מקרה", "רק עם virtual functions"],
-          "correct": 1
+          "question": "מה ההבדל בין full specialization לpartial specialization?",
+          "options": [
+            "full מציין את כל פרמטרי-הטיפוס, partial מציין רק חלקם",
+            "אין הבדל",
+            "full עובד עם functions, partial עם classes",
+            "partial הוא C++20 בלבד"
+          ],
+          "correct": 0
         },
         {
-          "question": "כיצד פותרים name ambiguity?",
-          "options": ["delete אחת ה-base", "שימוש מפורש: c.A::method()", "virtual inheritance", "override"],
+          "question": "איזו גישה עדיפה לפונקציות: specialization או overloading?",
+          "options": [
+            "specialization תמיד עדיפה",
+            "overloading עדיפה כי מתנהגת יותר צפויה",
+            "שתיהן זהות לחלוטין",
+            "תלוי בטיפוס"
+          ],
           "correct": 1
         }
       ],
-      "exercise": {
-        "prompt": "צור Amphibian שיורש מ-Flyable, Swimmable ו-Walkable. הוסף walk() ספציפי ל-Amphibian. הוסף גם interface IHibernatable עם hibernate(). צור WinterAmphibian שיורש מ-Amphibian ו-IHibernatable.",
-        "solution": "class IHibernatable {\npublic:\n    virtual void hibernate() = 0;\n    virtual ~IHibernatable() {}\n};\n\nclass Amphibian : public Flyable, public Swimmable, public Walkable {\npublic:\n    void walk() override { cout << \"Amphibian walks!\" << endl; }\n};\n\nclass WinterAmphibian : public Amphibian, public IHibernatable {\npublic:\n    void hibernate() override {\n        cout << \"WinterAmphibian hibernates until spring!\" << endl;\n    }\n};\n\nint main() {\n    WinterAmphibian wa;\n    wa.swim();\n    wa.walk();\n    wa.hibernate();\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "כתוב template function <code>printType(T val)</code> שמדפיסה ערך. הוסף specialization ל-<code>double</code> שמדפיסה 2 ספרות אחרי הנקודה (השתמש ב-<code>fixed</code> ו-<code>setprecision(2)</code>).",
+          "solution": "#include <iostream>\n#include <iomanip>\nusing namespace std;\n\ntemplate<typename T>\nvoid printType(T val) {\n    cout << val << endl;\n}\n\ntemplate<>\nvoid printType<double>(double val) {\n    cout << fixed << setprecision(2) << val << endl;\n}\n\nint main() {\n    printType(42);      // output: 42\n    printType(3.14159); // output: 3.14\n    printType(\"hello\"); // output: hello\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב template function <code>toStr(T val)</code> שממירה ערך ל-string. הוסף specialization ל-<code>bool</code> שמחזירה \"true\" או \"false\", ולא \"1\" או \"0\".",
+          "solution": "#include <iostream>\n#include <string>\nusing namespace std;\n\ntemplate<typename T>\nstring toStr(T val) {\n    return to_string(val);\n}\n\ntemplate<>\nstring toStr<bool>(bool val) {\n    return val ? \"true\" : \"false\";\n}\n\ntemplate<>\nstring toStr<string>(string val) {\n    return val; // כבר string — מחזיר כמו שהוא\n}\n\nint main() {\n    cout << toStr(42) << endl;       // output: 42\n    cout << toStr(3.14) << endl;     // output: 3.140000\n    cout << toStr(true) << endl;     // output: true\n    cout << toStr(false) << endl;    // output: false\n    cout << toStr(string(\"hi\")) << endl; // output: hi\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב template function <code>compare(a, b)</code> שמחזירה -1, 0, או 1 (כמו strcmp). הוסף specialization ל-<code>const char*</code> שמשתמשת ב-strcmp. הוסף specialization ל-<code>double</code> שמשתמשת ב-tolerance של 0.0001.",
+          "solution": "#include <iostream>\n#include <cstring>\n#include <cmath>\nusing namespace std;\n\ntemplate<typename T>\nint compare(T a, T b) {\n    if (a < b) return -1;\n    if (a > b) return  1;\n    return 0;\n}\n\ntemplate<>\nint compare<const char*>(const char* a, const char* b) {\n    int result = strcmp(a, b);\n    if (result < 0) return -1;\n    if (result > 0) return  1;\n    return 0;\n}\n\ntemplate<>\nint compare<double>(double a, double b) {\n    if (fabs(a - b) < 0.0001) return 0; // נחשב שווה\n    return (a < b) ? -1 : 1;\n}\n\nint main() {\n    cout << compare(3, 5) << endl;          // -1\n    cout << compare(5, 5) << endl;          // 0\n    cout << compare(\"abc\", \"abd\") << endl;  // -1\n    cout << compare(3.0, 3.00001) << endl;  // 0 (tolerance!)\n    cout << compare(3.0, 3.5) << endl;      // -1\n    return 0;\n}"
+        }
+      ]
     },
     {
-      "id": "7.4",
-      "title": "The Diamond of Death",
-      "explanation": "כששתי Base classes יורשות מאותה Grandparent, ויש Derived שיורש משתיהן — נוצרת <strong>בעיית ה-diamond</strong>: Derived מכיל <em>שני עותקים</em> של Grandparent, מה שגורם לambiguity ולגודל מוגדל.<br><br>פתרון: <strong>virtual inheritance</strong>. כשמסמנים ירושה כ-<code>virtual</code>, מובטח שיהיה רק <strong>עותק אחד</strong> של ה-Grandparent. אבל: constructor של ה-Grandparent חייב להיקרא ישירות מה-Derived (לא דרך B/C).<br><br>סדר בנייה עם virtual inheritance: virtual base נבנה ראשון, ואז שאר ה-bases, ואז ה-derived.",
-      "code": "// ── דוגמה 1: הבעיה ────────────────────────────────────────\nclass A { public: int x = 0; };\nclass B : public A {}; // B has A::x\nclass C : public A {}; // C has A::x\nclass D : public B, public C {}; // D has TWO A::x!\n\nint main() {\n    D d;\n    // d.x = 42; // ERROR: ambiguous! D::B::A::x or D::C::A::x?\n    d.B::x = 1; // must specify\n    d.C::x = 2;\n}\n\n// ── דוגמה 2: פתרון עם virtual inheritance ────────────────\nclass A2 { public: int x = 0; void show() { cout << x; } };\n\nclass B2 : virtual public A2 {}; // virtual!\nclass C2 : virtual public A2 {}; // virtual!\n\nclass D2 : public B2, public C2 {\npublic:\n    void set(int v) { x = v; } // only ONE x!\n};\n\nint main() {\n    D2 d;\n    d.x = 42;  // no ambiguity!\n    d.show();  // 42\n    cout << sizeof(d); // larger due to virtual table overhead\n}\n\n// ── דוגמה 3: full diamond example ────────────────────────\nclass Animal {\npublic:\n    string name;\n    Animal(string n) : name(n) {}\n    virtual void describe() { cout << \"Animal: \" << name; }\n};\n\nclass FlyingAnimal   : virtual public Animal {\npublic:\n    FlyingAnimal(string n) : Animal(n) {}\n    void fly() { cout << name << \" flies\"; }\n};\n\nclass SwimmingAnimal : virtual public Animal {\npublic:\n    SwimmingAnimal(string n) : Animal(n) {}\n    void swim() { cout << name << \" swims\"; }\n};\n\nclass Duck2 : public FlyingAnimal, public SwimmingAnimal {\npublic:\n    // virtual base must be initialized here!\n    Duck2(string n) : Animal(n), FlyingAnimal(n), SwimmingAnimal(n) {}\n    void describe() override { cout << \"Duck: \" << name; }\n};",
+      "id": "7.3",
+      "title": "Template Classes — מחלקות גנריות",
+      "explanation": "<strong>מחלקות גנריות — הבסיס ל-STL</strong><br>בדיוק כמו שפונקציה יכולה להיות template, כך גם מחלקה שלמה יכולה להיות גנרית. זה הבסיס למבני הנתונים שכולם מכירים: <code>vector&lt;T&gt;</code>, <code>stack&lt;T&gt;</code>, <code>queue&lt;T&gt;</code>, <code>pair&lt;T,U&gt;</code> — כולם template classes!<br><br><strong>אנלוגיה:</strong> דמיין תיבת כלים. ה-template class היא <em>תבנית</em> לתיבה — אתה מגדיר מה הצורה, הגודל, המגירות. כשאתה יוצר <code>Box&lt;int&gt;</code>, קיבלת תיבה לשמירת מספרים שלמים. <code>Box&lt;string&gt;</code> — תיבה לטקסטים. <em>אותה תבנית, מוצרים שונים</em>.<br><br><strong>Syntax:</strong><br>הגדרה: <code>template&lt;typename T&gt; class Stack { ... };</code><br>שימוש: <code>Stack&lt;int&gt; myStack;</code> — <strong>חובה לציין את T בסוגריים</strong>!<br><br><strong>Methods מחוץ למחלקה:</strong><br>אם כותבים method מחוץ ל-class body, צריך לחזור על ה-template declaration:<br><code>template&lt;typename T&gt; void Stack&lt;T&gt;::push(T val) { ... }</code><br><br><strong>Non-type template parameters:</strong><br>אפשר להעביר גם ערכים (לא רק טיפוסים!) כפרמטרי template: <code>template&lt;typename T, int MaxSize = 100&gt;</code>. הערך <code>MaxSize</code> ידוע בזמן קומפילציה ויכול לשמש לגדלי מערכים.<br><br><strong>⚠ שגיאה נפוצה:</strong> לשכוח לכתוב <code>Stack&lt;int&gt;</code> ולכתוב רק <code>Stack</code>. הקומפיילר ידרוש את הטיפוס — template class לא ניתן להשתמש ללא הספציפיקציה.<br><br><strong>⚠ שגיאה נפוצה:</strong> <code>Stack&lt;int, 50&gt;</code> ו-<code>Stack&lt;int, 100&gt;</code> הם <strong>טיפוסים שונים לחלוטין</strong> — לא ניתן להעביר אחד לפונקציה שמצפה לשני!",
+      "code": "// ── דוגמה 1: Stack template פשוטה ────────────────────────\n#include <iostream>\n#include <stdexcept>\nusing namespace std;\n\ntemplate<typename T, int MaxSize = 100>\nclass Stack {\n    T    data[MaxSize]; // מערך מסוג T\n    int  topIndex = -1; // מיקום הראש\n\npublic:\n    // push — מוסיף ראש\n    void push(T val) {\n        if (topIndex >= MaxSize - 1)\n            throw overflow_error(\"Stack is full!\");\n        data[++topIndex] = val;\n    }\n\n    // pop — מסיר ומחזיר ראש\n    T pop() {\n        if (topIndex < 0)\n            throw underflow_error(\"Stack is empty!\");\n        return data[topIndex--];\n    }\n\n    // peek — מחזיר ראש בלי להסיר\n    T peek() const {\n        if (topIndex < 0)\n            throw underflow_error(\"Stack is empty!\");\n        return data[topIndex];\n    }\n\n    bool empty() const { return topIndex == -1; }\n    int  size()  const { return topIndex + 1; }\n    void clear()       { topIndex = -1; }\n};\n\nint main() {\n    Stack<int> intStack;          // Stack של מספרים שלמים\n    intStack.push(10);\n    intStack.push(20);\n    intStack.push(30);\n    cout << intStack.pop()   << endl; // output: 30\n    cout << intStack.peek()  << endl; // output: 20\n    cout << intStack.size()  << endl; // output: 2\n\n    Stack<string> strStack;       // Stack של strings\n    strStack.push(\"hello\");\n    strStack.push(\"world\");\n    cout << strStack.pop() << endl;   // output: world\n\n    Stack<double, 5> tinyStack;   // Stack קטנה עם maxSize=5\n}\n\n// ── דוגמה 2: Pair template ───────────────────────────────\ntemplate<typename T, typename U>\nclass Pair {\npublic:\n    T first;\n    U second;\n\n    Pair(T f, U s) : first(f), second(s) {}\n\n    void print() const {\n        cout << \"(\" << first << \", \" << second << \")\" << endl;\n    }\n\n    void swap() {\n        // לא ניתן לאחסן second ב-T! טיפוסים שונים\n        // אבל ניתן להחליף אם T ו-U זהים\n    }\n};\n\nint main() {\n    Pair<string, int>    p1(\"age\", 30);\n    Pair<double, bool>   p2(3.14, true);\n    Pair<int, int>       p3(1, 2);\n    p1.print(); // output: (age, 30)\n    p2.print(); // output: (3.14, 1)\n    p3.print(); // output: (1, 2)\n}\n\n// ── דוגמה 3: Box template — generic container ─────────────\ntemplate<typename T>\nclass Box {\n    T value;\n    bool hasValue;\npublic:\n    Box() : hasValue(false) {}\n    Box(T v) : value(v), hasValue(true) {}\n\n    bool isEmpty() const { return !hasValue; }\n\n    T get() const {\n        if (!hasValue) throw runtime_error(\"Box is empty!\");\n        return value;\n    }\n\n    void set(T v) { value = v; hasValue = true; }\n    void clear()  { hasValue = false; }\n\n    void print() const {\n        if (hasValue) cout << \"Box[\" << value << \"]\";\n        else          cout << \"Box[empty]\";\n        cout << endl;\n    }\n};\n\nint main() {\n    Box<int>    intBox(42);\n    Box<string> strBox;\n    intBox.print();           // output: Box[42]\n    strBox.print();           // output: Box[empty]\n    strBox.set(\"hello\");\n    strBox.print();           // output: Box[hello]\n    cout << intBox.get() + 8; // output: 50\n}\n\n// ── דוגמה 4: method מחוץ למחלקה ─────────────────────────\ntemplate<typename T>\nclass Counter {\n    T count;\npublic:\n    Counter(T start = T());\n    void increment();\n    void decrement();\n    T    getValue() const;\n};\n\n// כל method דורש template<typename T> מחדש!\ntemplate<typename T>\nCounter<T>::Counter(T start) : count(start) {}\n\ntemplate<typename T>\nvoid Counter<T>::increment() { ++count; }\n\ntemplate<typename T>\nvoid Counter<T>::decrement() { --count; }\n\ntemplate<typename T>\nT Counter<T>::getValue() const { return count; }\n\nint main() {\n    Counter<int>  c1(0);\n    c1.increment(); c1.increment(); c1.increment();\n    cout << c1.getValue() << endl; // output: 3\n\n    Counter<double> c2(1.5);\n    c2.increment();\n    cout << c2.getValue() << endl; // output: 2.5\n}",
       "quiz": [
         {
-          "question": "מה פותר את בעיית ה-diamond?",
-          "options": ["multiple inheritance", "virtual inheritance", "abstract class", "friend"],
+          "question": "מה ה-syntax ליצירת אובייקט מ-Stack<int>?",
+          "options": [
+            "Stack s(int)",
+            "Stack<int> s;",
+            "int Stack s;",
+            "Stack s<int>;"
+          ],
           "correct": 1
         },
         {
-          "question": "עם virtual inheritance, כמה עותקים של ה-Grandparent יש ב-Derived?",
-          "options": ["2", "1 — מובטח שיש רק עותק אחד", "תלוי בגודל", "0"],
+          "question": "כשכותבים method של template class מחוץ ל-class body, מה צריך להוסיף?",
+          "options": [
+            "שום דבר",
+            "template<typename T> לפני כל method",
+            "רק את שם הטיפוס בסוגריים",
+            "override"
+          ],
           "correct": 1
         },
         {
-          "question": "עם virtual inheritance, מי אחראי לאתחל את ה-Grandparent?",
-          "options": ["B ו-C אוטומטית", "ה-Derived המרוחק ביותר (D) קורא ישירות ל-Grandparent ctor", "הקומפיילר", "אף אחד — auto-initialized"],
+          "question": "האם Stack<int, 50> ו-Stack<int, 100> הם אותו טיפוס?",
+          "options": [
+            "כן — הטיפוס T זהה",
+            "לא — non-type parameters שונים יוצרים טיפוסים שונים",
+            "כן אם מכילים אותם ערכים",
+            "תלוי בקומפיילר"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "מה default template argument מאפשר?",
+          "options": [
+            "ביטול template",
+            "ערך ברירת מחדל לפרמטר — ניתן לא לציין אותו",
+            "override בירושה",
+            "specialization"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "מה יודפס? template<typename T> class Box{T v; public: Box(T x):v(x){} T get(){return v;}}; Box<int> b(7); cout<<b.get()*2;",
+          "options": ["7", "14", "שגיאת קומפילציה", "undefined"],
           "correct": 1
         }
       ],
-      "exercise": {
-        "prompt": "בנה diamond מלא: Employee → (Manager, Developer) → CTO. השתמש ב-virtual inheritance. CTO ייצג מנהל שגם מפתח. ודא שיש רק name אחד.",
-        "solution": "class Employee {\npublic:\n    string name;\n    double salary;\n    Employee(string n, double s) : name(n), salary(s) {}\n    virtual void describe() { cout << name << \" $\" << salary; }\n    virtual ~Employee() {}\n};\n\nclass Manager : virtual public Employee {\npublic:\n    int teamSize;\n    Manager(string n, double s, int t)\n        : Employee(n, s), teamSize(t) {}\n    void manage() { cout << name << \" manages \" << teamSize << \" devs\"; }\n};\n\nclass Developer : virtual public Employee {\npublic:\n    string language;\n    Developer(string n, double s, string l)\n        : Employee(n, s), language(l) {}\n    void code() { cout << name << \" codes in \" << language; }\n};\n\nclass CTO : public Manager, public Developer {\npublic:\n    CTO(string n, double s, int t, string l)\n        : Employee(n, s), // must initialize virtual base directly!\n          Manager(n, s, t), Developer(n, s, l) {}\n    void describe() override {\n        cout << \"CTO: \" << name; // only ONE name\n    }\n};\n\nint main() {\n    CTO c(\"Alice\", 200000, 10, \"C++\");\n    c.describe();\n    c.manage();\n    c.code();\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "כתוב template class <code>Wrapper&lt;T&gt;</code> שמחזיקה ערך אחד מסוג T. הוסף: constructor, <code>get()</code>, <code>set(T)</code>, <code>print()</code>. בדוק עם int ו-string.",
+          "solution": "#include <iostream>\n#include <string>\nusing namespace std;\n\ntemplate<typename T>\nclass Wrapper {\n    T value;\npublic:\n    Wrapper(T v) : value(v) {}\n\n    T    get()       const { return value; }\n    void set(T v)          { value = v; }\n    void print()     const { cout << \"Wrapper(\" << value << \")\" << endl; }\n};\n\nint main() {\n    Wrapper<int>    wi(42);\n    Wrapper<string> ws(\"hello\");\n    wi.print();            // output: Wrapper(42)\n    ws.print();            // output: Wrapper(hello)\n    wi.set(100);\n    cout << wi.get() << endl; // output: 100\n    return 0;\n}"
+        },
+        {
+          "prompt": "הוסף ל-Stack template (מהדוגמות) את הפונקציות: <code>size()</code>, <code>clear()</code>, ו-<code>contains(T val)</code> שבודקת אם ערך קיים ב-stack. הדגם שימוש.",
+          "solution": "#include <iostream>\n#include <stdexcept>\nusing namespace std;\n\ntemplate<typename T, int MaxSize = 100>\nclass Stack {\n    T   data[MaxSize];\n    int topIndex = -1;\npublic:\n    void push(T val) {\n        if (topIndex >= MaxSize - 1) throw overflow_error(\"Full\");\n        data[++topIndex] = val;\n    }\n    T pop() {\n        if (topIndex < 0) throw underflow_error(\"Empty\");\n        return data[topIndex--];\n    }\n    T peek() const { return data[topIndex]; }\n    bool empty()    const { return topIndex == -1; }\n    int  size()     const { return topIndex + 1; }\n    void clear()          { topIndex = -1; }\n\n    // חדש!\n    bool contains(T val) const {\n        for (int i = 0; i <= topIndex; i++)\n            if (data[i] == val) return true;\n        return false;\n    }\n};\n\nint main() {\n    Stack<int> s;\n    s.push(5); s.push(10); s.push(15);\n    cout << s.size()          << endl; // output: 3\n    cout << s.contains(10)    << endl; // output: 1 (true)\n    cout << s.contains(99)    << endl; // output: 0 (false)\n    s.clear();\n    cout << s.empty()         << endl; // output: 1\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב template class <code>Queue&lt;T&gt;</code> (תור — FIFO, ראשון נכנס ראשון יוצא) עם: <code>enqueue(T)</code>, <code>dequeue()</code>, <code>front()</code>, <code>empty()</code>, <code>size()</code>. בדוק עם int ו-string.",
+          "solution": "#include <iostream>\n#include <string>\n#include <stdexcept>\nusing namespace std;\n\ntemplate<typename T, int MaxSize = 100>\nclass Queue {\n    T   data[MaxSize];\n    int head = 0;  // אינדקס הראשון\n    int tail = 0;  // אינדקס הבא הפנוי\n    int count = 0;\npublic:\n    void enqueue(T val) {\n        if (count >= MaxSize) throw overflow_error(\"Queue full\");\n        data[tail] = val;\n        tail = (tail + 1) % MaxSize; // circular!\n        count++;\n    }\n\n    T dequeue() {\n        if (count == 0) throw underflow_error(\"Queue empty\");\n        T val = data[head];\n        head = (head + 1) % MaxSize;\n        count--;\n        return val;\n    }\n\n    T    front() const { return data[head]; }\n    bool empty() const { return count == 0; }\n    int  size()  const { return count; }\n};\n\nint main() {\n    Queue<int> q;\n    q.enqueue(10);\n    q.enqueue(20);\n    q.enqueue(30);\n    cout << q.front()    << endl; // output: 10 (ראשון שנכנס)\n    cout << q.dequeue()  << endl; // output: 10\n    cout << q.dequeue()  << endl; // output: 20\n    cout << q.size()     << endl; // output: 1\n\n    Queue<string> qs;\n    qs.enqueue(\"first\");\n    qs.enqueue(\"second\");\n    cout << qs.dequeue() << endl; // output: first\n    return 0;\n}"
+        }
+      ]
     }
   ],
-  "summary": "שבוע 7 מכסה ירושה מתקדמת: access modes (public/protected/private) קובעים מה Derived חושף. ירושה מרובה מאפשרת ירושה ממספר bases — שימושי לmixins אך עלול לגרום לname ambiguity. בעיית הdiamond נגרמת מכפולה של grandparent — נפתרת עם virtual inheritance שמבטיחה עותק אחד. עם virtual inheritance, ה-Derived המרוחק אחראי לאתחל ה-grandparent.",
-  "weekQuiz": [
-    {
-      "question": "class D : private Base — מה זה מייצג לרוב?",
-      "options": ["D is-a Base", "D implements-in-terms-of Base (composition בדיסגייז)", "D לא יכול לגשת ל-Base", "ירושה ממשק"],
-      "correct": 1
-    },
-    {
-      "question": "מה diamond problem ב-C++?",
-      "options": ["ביצועים של virtual", "כשDerived יורש מ-2 classes שיורשים מאותו grandparent — גורם לכפילות", "name clashes", "multiple ctor calls"],
-      "correct": 1
-    },
-    {
-      "question": "כשמשתמשים ב-virtual inheritance, מי קורא ל-virtual base constructor?",
-      "options": ["כל intermediate derived", "רק הmost-derived class (הDerived האחרון)", "הbase עצמו", "אין צורך לקרוא"],
-      "correct": 1
-    }
-  ]
+  "summary": "• Templates מאפשרות כתיבת קוד גנרי — פונקציה או מחלקה אחת עבור כל הטיפוסים\n• template<typename T> הוא ה-syntax — T הוא שם שרירותי לפרמטר-הטיפוס\n• הקומפיילר מייצר גרסה ספציפית (instantiation) לכל טיפוס בזמן שימוש\n• Template code חייב להיות ב-header file (.h) כי הקומפיילר צריך לראות את ההגדרה\n• Template specialization מאפשרת התנהגות שונה לטיפוס ספציפי (template<> לפני)\n• Template classes הן הבסיס ל-STL: vector<T>, stack<T>, pair<T,U>\n• Non-type parameters (כמו int MaxSize) מאפשרים להעביר ערכים כפרמטרי template\n• Stack<int,50> ו-Stack<int,100> הם טיפוסים שונים!\n• כשמגדירים method מחוץ לclass, חוזרים על template<typename T>",
+  "cheatsheet": "// Template function\ntemplate<typename T>\nT maxOf(T a, T b) { return a > b ? a : b; }\n\n// Two type params\ntemplate<typename T, typename U>\nvoid printPair(T a, U b) { cout << a << \", \" << b; }\n\n// Template class\ntemplate<typename T, int Size = 100>\nclass Stack {\n    T data[Size];\n    int top = -1;\npublic:\n    void push(T v) { data[++top] = v; }\n    T    pop()     { return data[top--]; }\n    bool empty()   { return top == -1; }\n};\n\n// Method outside class\ntemplate<typename T, int Size>\nvoid Stack<T,Size>::push(T v) { data[++top] = v; }\n\n// Full specialization\ntemplate<>\nvoid printPair<bool, bool>(bool a, bool b) {\n    cout << (a?\"T\":\"F\") << \",\" << (b?\"T\":\"F\");\n}\n\n// Usage\nStack<int>    si;       // MaxSize=100\nStack<int, 5> tiny;     // MaxSize=5\nsi.push(42);"
 }

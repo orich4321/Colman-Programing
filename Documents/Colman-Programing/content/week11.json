@@ -1,88 +1,243 @@
 {
-  "title": "STL, Function Objects, Lambda Expressions",
-  "description": "STL containers עמוק יותר, lambdas, algorithms",
+  "title": "Smart Pointers — unique_ptr, shared_ptr, weak_ptr, Move Semantics, Rule of Five",
+  "description": "שבוע 11: ניהול זיכרון חכם, בעלות על משאבים, move semantics, ו-Rule of Five",
   "topics": [
     {
-      "id": "11.3",
-      "title": "Lambda Expressions",
-      "explanation": "<strong>Lambda</strong> היא פונקציה אנונימית שניתן להגדיר inline (מוסד ב-C++11). Syntax: <code>[capture](params) -> return { body }</code>. Lambda היא בעצם syntactic sugar ל-functor אנונימי.<br><br><strong>Capture list</strong> קובעת מאילו משתנים חיצוניים ה-lambda יכול לגשת:<ul><li><code>[]</code> — לא ללכוד כלום</li><li><code>[=]</code> — ללכוד הכל by value</li><li><code>[&]</code> — ללכוד הכל by reference</li><li><code>[x, &y]</code> — x by value, y by reference</li></ul><br>טעות נפוצה: capture by reference למשתנה שיוצא מscope לפני שהlambda נקראת — dangling reference!",
-      "code": "// ── דוגמה 1: lambdas בסיסיים ─────────────────────────────\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    // simple lambda\n    auto greet = [](string name) { cout << \"Hello, \" << name; };\n    greet(\"World\"); // Hello, World\n\n    // lambda with return type\n    auto square = [](int x) -> int { return x * x; };\n    cout << square(5); // 25\n\n    // lambda with capture by value\n    int threshold = 3;\n    vector<int> v = {1,2,3,4,5,6};\n    auto it = remove_if(v.begin(), v.end(),\n        [threshold](int x) { return x <= threshold; });\n    v.erase(it, v.end());\n    for (int x : v) cout << x << \" \"; // 4 5 6\n}\n\n// ── דוגמה 2: capture by reference ───────────────────────\nint main() {\n    int sum = 0;\n    vector<int> v = {1,2,3,4,5};\n    for_each(v.begin(), v.end(), [&sum](int x) { sum += x; });\n    cout << sum; // 15\n\n    // Sorting descending with lambda\n    sort(v.begin(), v.end(), [](int a, int b) { return a > b; });\n    for (int x : v) cout << x << \" \"; // 5 4 3 2 1\n}\n\n// ── דוגמה 3: lambda מורכב עם state ─────────────────────\nint main() {\n    // mutable lambda — can modify captured-by-value\n    int counter = 0;\n    auto inc = [counter]() mutable {\n        counter++; // modifies local copy of counter\n        return counter;\n    };\n    cout << inc() << inc() << inc(); // 1 2 3\n    cout << counter; // 0 — original unchanged!\n\n    // lambda in variable — generic lambda (C++14)\n    auto maxOf = [](auto a, auto b) { return a > b ? a : b; };\n    cout << maxOf(3, 7);       // 7\n    cout << maxOf(1.5, 2.3);  // 2.3\n}",
+      "id": "11.1",
+      "title": "מדוע Smart Pointers? — הבעיה עם new/delete",
+      "explanation": "ב-C++ כשאנחנו מקצים זיכרון עם <code>new</code>, אנחנו חייבים לשחרר אותו ידנית עם <code>delete</code>. זה נשמע פשוט, אבל בתוכניות אמיתיות זה <strong>מקור לאינספור באגים</strong>.<br><br>דמיינו ספריית ספרים. כל ספר שאתם שואלים — אתם חייבים להחזיר. אם יוצאים מהחנות בלי להחזיר (כי שכחתם, כי היה exception, כי הלוגיקה מסובכת) — זה <strong>memory leak</strong>. הספרייה (heap) מתמלאת עד שהתוכנית קורסת.<br><br>הבעיות העיקריות עם raw pointers:<ul><li><strong>Memory leak</strong> — שוכחים לקרוא delete (במיוחד בexceptions)</li><li><strong>Double free</strong> — קוראים delete פעמיים לאותו pointer — crash</li><li><strong>Use after free</strong> — משתמשים בpointer אחרי delete — UB</li><li><strong>Dangling pointer</strong> — pointer מצביע לזיכרון שכבר שוחרר</li></ul><br>הפתרון? <strong>Smart Pointers</strong> — wrapper classes שמנהלות את הזיכרון אוטומטית. עיקרון RAII: Resource Acquisition Is Initialization — קח את המשאב ב-constructor, שחרר ב-destructor.<br><br><strong>⚠ שגיאה נפוצה:</strong> ב-C++ מודרני (11+), כמעט אף פעם לא אמורים לכתוב <code>delete</code> ישיר בקוד רגיל. אם אתם כותבים delete — עצרו ושאלו אם smart pointer לא יפתור זאת.",
+      "code": "// ━━ דוגמה 1: הבעיה — memory leak עם raw pointer ━━━━━━━━━\n#include <iostream>\nusing namespace std;\n\nvoid problemFunction() {\n    int* ptr = new int(42); // מקצים זיכרון\n    // ... קוד ...\n    if (true) return;        // ❌ יוצאים בלי delete — LEAK!\n    delete ptr;              // אף פעם לא מגיעים לכאן\n}\n\n// ━━ דוגמה 2: הבעיה — double free ━━━━━━━━━━━━━━━━━━━━━━━\nvoid doubleFreeDemo() {\n    int* p = new int(10);\n    delete p;  // OK\n    // delete p;  // ❌ CRASH — double free!\n    // p = nullptr; // ✅ טוב לאפס כדי למנוע accidental use\n}\n\n// ━━ דוגמה 3: הבעיה — exception בורח בלי cleanup ━━━━━━━━━\nvoid riskyFunction() {\n    int* data = new int[100];\n    // אם כאן נזרקת exception — data לא ישוחרר!\n    if (rand() % 2) throw runtime_error(\"Oops\");\n    delete[] data; // לא מגיעים לכאן אם exception\n}\n\n// ━━ דוגמה 4: הפתרון — RAII בidiomatic C++ ━━━━━━━━━━━━━━\nclass SafeBuffer {\n    int* data;\npublic:\n    SafeBuffer(int size) : data(new int[size]) {\n        cout << \"Buffer allocated\" << endl;\n    }\n    ~SafeBuffer() {\n        delete[] data; // תמיד יקרא! גם בexception\n        cout << \"Buffer freed\" << endl;\n    }\n    // שאר המחלקה...\n};\n\nvoid safeFunction() {\n    SafeBuffer buf(100); // מקצה בconstructor\n    if (rand() % 2) throw runtime_error(\"Oops\");\n    // גם אם exception — ~SafeBuffer() יקרא ויפנה זיכרון!\n} // buf נהרס כאן — תמיד!\n\n// ━━ דוגמה 5: Smart Pointers — הפתרון הנכון ━━━━━━━━━━━━━\n#include <memory>\n\nint main() {\n    // unique_ptr — ניהול אוטומטי, לא צריך delete בכלל!\n    auto ptr = make_unique<int>(42);\n    cout << *ptr; // 42\n    // ptr יוצא מ-scope -> delete אוטומטי!\n    return 0;\n}",
       "quiz": [
         {
-          "question": "מה [&] ב-capture list?",
-          "options": ["לא ללכוד כלום", "ללכוד הכל by value", "ללכוד הכל by reference", "ללכוד רק &-variables"],
-          "correct": 2
-        },
-        {
-          "question": "מה הבעיה עם capture by reference למשתנה local?",
-          "options": ["אין בעיה", "dangling reference אם המשתנה יוצא מscope לפני Lambda call", "capture by ref יוצר עותק", "לא ניתן לscapture local"],
+          "question": "מה זה memory leak?",
+          "options": ["זיכרון שנשמר לזמן רב", "זיכרון שהוקצה עם new אבל לא שוחרר עם delete — הולך לאיבוד", "pointer שמצביע לכתובת שגויה", "overflow של stack"],
           "correct": 1
         },
         {
-          "question": "mutable lambda מאפשר:",
-          "options": ["לשנות captured-by-reference variables", "לשנות את ה-local copy של captured-by-value variables", "שני הcapture modes", "לא לחזור ערך"],
+          "question": "מה double free?",
+          "options": ["הקצאת זיכרון פעמיים", "קריאה ל-delete על אותו pointer פעמיים — גורם ל-crash", "שימוש ב-new ב-2 מקומות", "שחרור זיכרון שלא הוקצה"],
           "correct": 1
         },
         {
-          "question": "auto f = [](auto x) { return x*2; } — זה נקרא:",
-          "options": ["template lambda", "generic lambda (C++14)", "functor", "closure"],
+          "question": "מה עיקרון RAII?",
+          "options": ["Random Access Is Initialized", "Resource Acquisition Is Initialization — קח משאב בconstructor, שחרר בdestructor", "Reserve And Initialize Immediately", "Reference Accounting Is Important"],
+          "correct": 1
+        },
+        {
+          "question": "מדוע exception גורם לmemory leak עם raw pointers?",
+          "options": ["exception מוחק זיכרון", "exception גורם ל-stack unwinding — קוד אחרי throw לא רץ, כולל delete", "exception ב-C++ לא משפיע על זיכרון", "delete אוטומטי בexception"],
+          "correct": 1
+        },
+        {
+          "question": "מה היתרון של RAII על delete ידני?",
+          "options": ["מהיר יותר", "destructor תמיד נקרא — גם בexceptions, גם בpaths מורכבים", "משתמש פחות זיכרון", "רק בC++17"],
           "correct": 1
         }
       ],
-      "exercise": {
-        "prompt": "השתמש ב-lambda עם: (1) count_if לספור מספרים > 10, (2) sort לממיין לפי ערך מוחלט, (3) transform להמיר strings ל-uppercase. השתמש ב-capture list כנדרש.",
-        "solution": "#include <algorithm>\n#include <cctype>\nvector<int> nums = {5,12,3,18,7,11,-8,15};\n\n// count > 10\nint cnt = count_if(nums.begin(), nums.end(),\n    [](int x){ return x > 10; });\ncout << \"Count > 10: \" << cnt; // 4\n\n// sort by absolute value\nsort(nums.begin(), nums.end(),\n    [](int a, int b){ return abs(a) < abs(b); });\nfor (int x : nums) cout << x << \" \";\n// 3 5 7 -8 11 12 15 18\n\n// transform strings to uppercase\nvector<string> words = {\"hello\", \"world\", \"cpp\"};\nvector<string> upper(words.size());\ntransform(words.begin(), words.end(), upper.begin(),\n    [](string s) {\n        for (char& c : s) c = toupper(c);\n        return s;\n    });\nfor (auto& w : upper) cout << w << \" \";"
-      }
+      "exercise": [
+        {
+          "prompt": "תרגיל פשוט: כתוב class Resource עם constructor שמדפיס 'Acquired' ו-destructor שמדפיס 'Released'. (1) צור אובייקט stack-based — מתי ישוחרר? (2) צור עם new — מדוע leak אם לא delete? (3) הדגם RAII.",
+          "solution": "#include <iostream>\nusing namespace std;\n\nclass Resource {\n    string name;\npublic:\n    Resource(string n) : name(n) { cout << \"Acquired: \" << name << endl; }\n    ~Resource() { cout << \"Released: \" << name << endl; }\n    void use() { cout << \"Using: \" << name << endl; }\n};\n\nint main() {\n    // (1) Stack-based — ישוחרר אוטומטית בסוף הscope\n    cout << \"--- Stack based ---\" << endl;\n    {\n        Resource r(\"StackRes\");\n        r.use();\n    } // Released כאן אוטומטית\n\n    // (2) new בלי delete — LEAK!\n    cout << \"--- Heap without delete (LEAK) ---\" << endl;\n    Resource* p = new Resource(\"HeapRes\");\n    p->use();\n    // delete p; // לא נקרא — leak!\n\n    // (3) RAII בעצמנו — delete בdestructor תמיד\n    cout << \"--- RAII wrapper ---\" << endl;\n    {\n        Resource* p2 = new Resource(\"RAII\");\n        // בdtor של wrapper — ישוחרר\n        delete p2; // במקרה זה ידני, אבל בwrapper אוטומטי\n    }\n    return 0;\n}"
+        },
+        {
+          "prompt": "תרגיל בינוני: כתוב class MyArray שמממש RAII על מערך דינמי. Constructor מקצה מערך בגודל n. Destructor משחרר. Copy constructor ו-assignment operator מוחלים (=delete). הדגם שלא ניתן להעתיק.",
+          "solution": "#include <iostream>\nusing namespace std;\n\nclass MyArray {\n    int* data;\n    int size;\npublic:\n    MyArray(int n) : size(n), data(new int[n]) {\n        cout << \"Allocated array of \" << n << endl;\n    }\n    ~MyArray() {\n        delete[] data;\n        cout << \"Freed array\" << endl;\n    }\n    // מניעת copy — לא רוצים shallow copy\n    MyArray(const MyArray&) = delete;\n    MyArray& operator=(const MyArray&) = delete;\n\n    int& operator[](int i) { return data[i]; }\n    int getSize() const { return size; }\n};\n\nint main() {\n    MyArray arr(5);\n    for (int i = 0; i < arr.getSize(); i++) arr[i] = i * 10;\n    for (int i = 0; i < arr.getSize(); i++) cout << arr[i] << \" \";\n    // 0 10 20 30 40\n\n    // MyArray arr2 = arr; // ERROR: copy deleted!\n    return 0;\n} // arr freed automatically"
+        },
+        {
+          "prompt": "אתגר: ממש wrapper class SafeHandle<T> (template) שמממש RAII עם unique ownership. Constructor מקבל T*. Destructor קורא delete. Move constructor ו-move assignment מועברים. Demonstrate move semantics.",
+          "solution": "#include <iostream>\nusing namespace std;\n\ntemplate<typename T>\nclass SafeHandle {\n    T* ptr;\npublic:\n    explicit SafeHandle(T* p = nullptr) : ptr(p) {\n        if (ptr) cout << \"SafeHandle acquired\" << endl;\n    }\n    ~SafeHandle() {\n        if (ptr) {\n            cout << \"SafeHandle released\" << endl;\n            delete ptr;\n        }\n    }\n    // No copy\n    SafeHandle(const SafeHandle&) = delete;\n    SafeHandle& operator=(const SafeHandle&) = delete;\n\n    // Move\n    SafeHandle(SafeHandle&& other) noexcept : ptr(other.ptr) {\n        other.ptr = nullptr;\n        cout << \"Moved\" << endl;\n    }\n    SafeHandle& operator=(SafeHandle&& other) noexcept {\n        if (this != &other) {\n            delete ptr;\n            ptr = other.ptr;\n            other.ptr = nullptr;\n        }\n        return *this;\n    }\n\n    T& operator*() { return *ptr; }\n    T* get() { return ptr; }\n    bool valid() const { return ptr != nullptr; }\n};\n\nint main() {\n    SafeHandle<int> h1(new int(42));\n    cout << *h1 << endl; // 42\n\n    SafeHandle<int> h2 = move(h1); // move!\n    cout << h2.valid() << endl; // 1\n    cout << h1.valid() << endl; // 0 — h1 is now null\n    return 0;\n}"
+        }
+      ]
     },
     {
-      "id": "11.1",
-      "title": "STL Containers Summary",
-      "explanation": "סיכום containers עיקריים ב-STL — כל אחד מתאים לשימוש שונה:<ul><li><code>vector&lt;T&gt;</code> — מערך דינמי, O(1) random access, O(n) insert/delete אמצע</li><li><code>list&lt;T&gt;</code> — doubly linked list, O(1) insert/delete כל מקום, O(n) access</li><li><code>deque&lt;T&gt;</code> — double-ended queue, O(1) push/pop at both ends</li><li><code>map&lt;K,V&gt;</code> — key-value sorted, O(log n) לכל פעולה</li><li><code>unordered_map&lt;K,V&gt;</code> — hash map, O(1) average</li><li><code>set&lt;T&gt;</code> — ערכים ייחודיים sorted, O(log n)</li><li><code>queue&lt;T&gt;</code> — FIFO (push/pop/front)</li><li><code>stack&lt;T&gt;</code> — LIFO (push/pop/top)</li></ul><br>כלל בחירה: לרוב vector. אם צריך insert/delete מהיר בכל מקום — list. אם צריך key-value — map (sorted) או unordered_map (מהיר).",
-      "code": "// ── דוגמה 1: map ─────────────────────────────────────────\n#include <map>\nmap<string, int> scores;\nscores[\"Alice\"] = 95;\nscores[\"Bob\"]   = 87;\nscores[\"Carol\"] = 92;\n\n// iterate sorted by key\nfor (auto& [name, score] : scores)\n    cout << name << \": \" << score << endl;\n// Alice: 95, Bob: 87, Carol: 92 (sorted!)\n\n// find\nif (scores.count(\"Bob\"))\n    cout << \"Bob: \" << scores[\"Bob\"];\n\n// ── דוגמה 2: unordered_map (hash) ────────────────────────\n#include <unordered_map>\nunordered_map<string,int> freq;\nstring text = \"hello world hello cpp world cpp cpp\";\nfor (char c : text)\n    if (c != ' ') { /* word count done below */ }\n\n// word frequency\nistringstream iss(text);\nstring word;\nwhile (iss >> word) freq[word]++;\nfor (auto& [w,f] : freq) cout << w << \": \" << f << \"\\n\";\n\n// ── דוגמה 3: set ─────────────────────────────────────────\n#include <set>\nset<int> unique = {3,1,4,1,5,9,2,6,5};\nfor (int x : unique) cout << x << \" \"; // 1 2 3 4 5 6 9 (sorted, unique)\n\nset<string> seen;\nauto [it, inserted] = seen.insert(\"hello\");\ncout << inserted;  // 1 (was new)\nauto [it2, ins2] = seen.insert(\"hello\");\ncout << ins2;      // 0 (already existed)\n\n// ── דוגמה 4: queue / stack ────────────────────────────────\n#include <queue>\n#include <stack>\nqueue<string> q;\nq.push(\"first\"); q.push(\"second\"); q.push(\"third\");\nwhile (!q.empty()) {\n    cout << q.front() << \" \";\n    q.pop();\n} // first second third (FIFO)\n\nstack<int> s;\ns.push(1); s.push(2); s.push(3);\nwhile (!s.empty()) {\n    cout << s.top() << \" \";\n    s.pop();\n} // 3 2 1 (LIFO)",
+      "id": "11.2",
+      "title": "unique_ptr — בעלות בלעדית",
+      "explanation": "<strong>unique_ptr</strong> הוא ה-smart pointer הפשוט והנפוץ ביותר. הוא מחזיק <strong>בעלות בלעדית</strong> (exclusive ownership) על משאב — רק unique_ptr אחד יכול להצביע לאותו אובייקט בכל זמן נתון.<br><br>חשבו על unique_ptr כמו <em>בעל בית</em> — יכול להיות רק בעל אחד. אפשר <strong>למכור</strong> את הבית (move), אבל לא לשכפל אותו.<br><br>תכונות עיקריות:<ul><li>לא ניתן להעתיק (copy constructor = delete)</li><li>ניתן להעביר בעלות (move)</li><li>שחרור אוטומטי כשיוצא מ-scope</li><li>overhead נמוך מאוד — בדיוק כמו raw pointer</li><li>נוצר עם <code>make_unique&lt;T&gt;()</code></li></ul><br>כשלהשתמש ב-unique_ptr? <strong>כמעט תמיד</strong>! זה ברירת המחדל. אם יש בעלות ברורה אחת — unique_ptr.<br><br><strong>⚠ שגיאה נפוצה:</strong> מנסים להעתיק unique_ptr — שגיאת קומפיילציה. זה מכוון! כדי להעביר בעלות, השתמשו ב-<code>std::move()</code>.<br><br><strong>⚠ שגיאה נפוצה:</strong> יוצרים unique_ptr מ-raw pointer ואז גם משתמשים ב-raw pointer — זה מסוכן! אחרי שנתתם בעלות ל-unique_ptr, שכחו מה-raw pointer.",
+      "code": "// ━━ דוגמה 1: unique_ptr בסיסי ━━━━━━━━━━━━━━━━━━━━━━━━━━\n#include <memory>\n#include <iostream>\nusing namespace std;\n\nclass Cat {\n    string name;\npublic:\n    Cat(string n) : name(n) { cout << \"Cat \" << name << \" born\" << endl; }\n    ~Cat() { cout << \"Cat \" << name << \" died\" << endl; }\n    void meow() { cout << name << \": Meow!\" << endl; }\n};\n\nint main() {\n    // יצירה עם make_unique\n    auto cat = make_unique<Cat>(\"Whiskers\");\n    cat->meow();        // Whiskers: Meow!\n    (*cat).meow();      // גם זה עובד — dereference\n    cout << cat.get();  // מדפיס כתובת הזיכרון (raw pointer)\n\n    // cat יוצא מscope -> ~Cat() נקרא אוטומטית!\n    return 0;\n} // Cat Whiskers died\n\n// ━━ דוגמה 2: לא ניתן להעתיק! ━━━━━━━━━━━━━━━━━━━━━━━━━━━\nint main() {\n    auto p1 = make_unique<int>(10);\n\n    // ❌ COMPILE ERROR:\n    // auto p2 = p1; // error: use of deleted function\n\n    // ✅ MOVE — מעביר בעלות:\n    auto p2 = move(p1);  // p1 מוותר על הבעלות\n    if (!p1) cout << \"p1 is now null\" << endl; // true\n    cout << *p2; // 10 — p2 הוא הבעלים עכשיו\n    return 0;\n}\n\n// ━━ דוגמה 3: unique_ptr ב-functions ━━━━━━━━━━━━━━━━━━━━━\nunique_ptr<Cat> createCat(string name) {\n    return make_unique<Cat>(name); // ✅ move מobject returned\n}\n\nvoid useCat(const Cat* cat) { // מקבל raw pointer — לא לוקח בעלות\n    cat->meow();\n}\n\nvoid adoptCat(unique_ptr<Cat> cat) { // לוקח בעלות!\n    cat->meow();\n} // cat נהרס כאן\n\nint main() {\n    auto myCat = createCat(\"Luna\"); // מקבל בעלות\n    useCat(myCat.get());     // ✅ get() מחזיר raw pointer\n    adoptCat(move(myCat));   // ✅ מעביר בעלות לfunction\n    // myCat הוא null עכשיו\n    return 0;\n}\n\n// ━━ דוגמה 4: unique_ptr עם array ━━━━━━━━━━━━━━━━━━━━━━━━\nint main() {\n    auto arr = make_unique<int[]>(5); // מערך של 5 ints\n    for (int i = 0; i < 5; i++) arr[i] = i * 10;\n    for (int i = 0; i < 5; i++) cout << arr[i] << \" \";\n    // 0 10 20 30 40\n    // delete[] נקרא אוטומטית!\n    return 0;\n}\n\n// ━━ דוגמה 5: unique_ptr ב-containers ━━━━━━━━━━━━━━━━━━━━\nclass Shape { public: virtual void draw() = 0; virtual ~Shape(){} };\nclass Circle : public Shape {\n    double r;\npublic:\n    Circle(double r) : r(r) {}\n    void draw() override { cout << \"Circle r=\" << r << endl; }\n};\nclass Rect : public Shape {\n    double w, h;\npublic:\n    Rect(double w, double h) : w(w), h(h) {}\n    void draw() override { cout << \"Rect \" << w << \"x\" << h << endl; }\n};\n\nint main() {\n    vector<unique_ptr<Shape>> shapes;\n    shapes.push_back(make_unique<Circle>(5.0));\n    shapes.push_back(make_unique<Rect>(3.0, 4.0));\n    shapes.push_back(make_unique<Circle>(2.0));\n\n    for (auto& s : shapes) s->draw(); // polymorphism!\n    // הכל ישוחרר אוטומטית כשvector יוצא מscope\n    return 0;\n}",
       "quiz": [
         {
-          "question": "איזה container מתאים לאחסון זוגות key-value עם O(1) average lookup?",
-          "options": ["vector", "map", "unordered_map", "set"],
+          "question": "מדוע unique_ptr לא ניתן להעתקה?",
+          "options": ["מגבלת C++", "כי בעלות בלעדית — רק owner אחד מותר בכל זמן", "בגלל ביצועים", "כי זה לא בטוח thread"],
+          "correct": 1
+        },
+        {
+          "question": "מה make_unique<T>(args) עדיף על new T(args)?",
+          "options": ["מהיר יותר", "בטוח מexceptions, syntax נהיר, ואין שימוש מפורש ב-new", "תומך בpolymorphism", "מאפשר copy"],
+          "correct": 1
+        },
+        {
+          "question": "auto p1 = make_unique<int>(5); auto p2 = move(p1); מה הערך של p1 אחרי?",
+          "options": ["5", "0", "nullptr (null)", "UB"],
           "correct": 2
         },
         {
-          "question": "מה ההבדל בין map ל-unordered_map?",
-          "options": ["map מהיר יותר", "map ממוין לפי key (O(log n)), unordered_map hash-based (O(1) avg)", "unordered_map לא תומך iteration", "אין הבדל"],
+          "question": "מה get() על unique_ptr מחזיר?",
+          "options": ["reference לvalue", "raw pointer לאובייקט (בלי העברת בעלות)", "unique_ptr חדש", "optional"],
           "correct": 1
         },
         {
-          "question": "איזה container מתאים ל-FIFO?",
-          "options": ["stack", "queue", "vector", "list"],
-          "correct": 1
-        },
-        {
-          "question": "set<int> s = {3,1,2,1,3} — כמה אלמנטים ב-s?",
-          "options": ["5", "3", "2", "1"],
+          "question": "כשמחזירים unique_ptr מfuncion ב-return: return make_unique<T>();  — מה קורה?",
+          "options": ["שגיאת קומפיילציה — לא ניתן להעתיק", "move אוטומטי (NRVO/move) — עובד בצורה יעילה", "מחזיר nullptr", "raw pointer"],
           "correct": 1
         }
       ],
-      "exercise": {
-        "prompt": "כתוב תוכנית שסופרת תדירות כל מילה בטקסט עם unordered_map. מצא המילה הנפוצה ביותר. הדפס רשימת המילות הייחודיות ממוינת עם set.",
-        "solution": "#include <map>\n#include <set>\n#include <unordered_map>\n#include <sstream>\nusing namespace std;\n\nint main() {\n    string text = \"hello world hello cpp world cpp cpp hello\";\n    unordered_map<string,int> freq;\n    istringstream ss(text);\n    string word;\n    while (ss >> word) freq[word]++;\n\n    // Find most frequent\n    string maxWord;\n    int maxFreq = 0;\n    for (auto& [w,f] : freq) {\n        if (f > maxFreq) { maxFreq = f; maxWord = w; }\n    }\n    cout << \"Most frequent: \" << maxWord << \" (\" << maxFreq << \")\\n\";\n    // hello (3)\n\n    // Unique words sorted\n    set<string> unique;\n    for (auto& [w,f] : freq) unique.insert(w);\n    for (auto& w : unique) cout << w << \" \";\n    // cpp hello world\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "תרגיל פשוט: צור unique_ptr<string> עם הערך \"Hello\". (1) הדפס הvalue. (2) נסה move אל unique_ptr שני ובדוק שהראשון null. (3) השתמש ב-reset() להחלפת הvalue.",
+          "solution": "#include <memory>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    // (1) יצירה והדפסה\n    auto p1 = make_unique<string>(\"Hello\");\n    cout << *p1 << endl; // Hello\n    cout << p1->size() << endl; // 5\n\n    // (2) move\n    auto p2 = move(p1);\n    cout << (p1 == nullptr ? \"p1 is null\" : \"p1 not null\") << endl; // null\n    cout << *p2 << endl; // Hello\n\n    // (3) reset — מחליף value\n    p2.reset(new string(\"World\")); // ישחרר Hello ויצור World\n    cout << *p2 << endl; // World\n\n    p2.reset(); // ישחרר World, p2 = null\n    cout << (p2 == nullptr ? \"p2 is null\" : \"has value\") << endl; // null\n    return 0;\n}"
+        },
+        {
+          "prompt": "תרגיל בינוני: ממש מחלקה Node לlinked list עם unique_ptr<Node> next. כתוב פונקציה buildList(values) שבונה רשימה. כתוב printList(). הדגם שהרשימה משוחררת אוטומטית.",
+          "solution": "#include <memory>\n#include <vector>\n#include <iostream>\nusing namespace std;\n\nstruct Node {\n    int val;\n    unique_ptr<Node> next;\n    Node(int v) : val(v) { cout << \"Node(\" << v << \") created\" << endl; }\n    ~Node() { cout << \"Node(\" << val << \") destroyed\" << endl; }\n};\n\nunique_ptr<Node> buildList(const vector<int>& vals) {\n    if (vals.empty()) return nullptr;\n    auto head = make_unique<Node>(vals[0]);\n    Node* current = head.get();\n    for (int i = 1; i < (int)vals.size(); i++) {\n        current->next = make_unique<Node>(vals[i]);\n        current = current->next.get();\n    }\n    return head;\n}\n\nvoid printList(const Node* head) {\n    while (head) {\n        cout << head->val;\n        if (head->next) cout << \" -> \";\n        head = head->next.get();\n    }\n    cout << endl;\n}\n\nint main() {\n    {\n        auto list = buildList({1, 2, 3, 4, 5});\n        printList(list.get()); // 1 -> 2 -> 3 -> 4 -> 5\n    } // כל הNodes נהרסים אוטומטית!\n    cout << \"All nodes freed\" << endl;\n    return 0;\n}"
+        },
+        {
+          "prompt": "אתגר: כתוב מערכת ownership chain. כתוב class Box<T> עם unique_ptr<T> content. ממש: (1) transfer(Box<T>&&) — מעביר בעלות. (2) peek() — מחזיר const ref. (3) הדגם chain of ownership transfers.",
+          "solution": "#include <memory>\n#include <iostream>\nusing namespace std;\n\ntemplate<typename T>\nclass Box {\n    unique_ptr<T> content;\n    string owner;\npublic:\n    Box(T* p, string ownerName) : content(p), owner(ownerName) {\n        cout << owner << \" received box\" << endl;\n    }\n    Box(Box&&) = default;\n    Box& operator=(Box&&) = default;\n\n    Box transfer(string newOwner) {\n        cout << owner << \" transferring to \" << newOwner << endl;\n        Box newBox(content.release(), newOwner);\n        return newBox;\n    }\n\n    const T& peek() const { return *content; }\n    bool hasContent() const { return content != nullptr; }\n};\n\nint main() {\n    Box<string> alice(new string(\"Secret Message\"), \"Alice\");\n    cout << \"Alice has: \" << alice.peek() << endl;\n\n    auto bobBox = alice.transfer(\"Bob\");\n    cout << \"Alice still has content? \" << alice.hasContent() << endl; // 0\n    cout << \"Bob has: \" << bobBox.peek() << endl;\n\n    auto carolBox = bobBox.transfer(\"Carol\");\n    cout << \"Carol has: \" << carolBox.peek() << endl;\n    return 0;\n}"
+        }
+      ]
+    },
+    {
+      "id": "11.3",
+      "title": "shared_ptr — בעלות משותפת ו-Reference Counting",
+      "explanation": "<strong>shared_ptr</strong> מאפשר <strong>בעלות משותפת</strong> — מספר shared_ptrs יכולים להצביע לאותו אובייקט. הוא עוקב אחרי כמה שיתופים יש (reference count) ומשחרר את המשאב רק כאשר הספירה מגיעה ל-0.<br><br>חשבו על Netflix subscription — המשפחה כולה משתמשת באותו חשבון. הסרטים זמינים כל עוד יש לפחות אחד שמחוּבר. רק כשכולם יוצאים — החשבון (המשאב) מבוטל.<br><br>shared_ptr מחזיק שני דברים:<ul><li>Pointer לאובייקט</li><li>Pointer ל-control block — מחזיק את ה-use_count</li></ul><br>כשלהשתמש ב-shared_ptr:<ul><li>כשמספר owners צריכים לחיות עם אותו resource</li><li>כשמשמש ב-containers פולימורפיים</li><li>כשבונים גרפים/עצים עם shared nodes</li></ul><br><strong>⚠ שגיאה נפוצה:</strong> shared_ptr מוסיף overhead — לכל copy צריך לעדכן reference count. אם יש בעלות אחת, עדיף unique_ptr.<br><br><strong>⚠ שגיאה נפוצה:</strong> ליצור shared_ptr מאותו raw pointer פעמיים — גורם לdouble free! תמיד צרו shared_ptr ישירות עם make_shared או מ-shared_ptr אחר.",
+      "code": "// ━━ דוגמה 1: shared_ptr — שיתוף בסיסי ━━━━━━━━━━━━━━━━━━\n#include <memory>\n#include <iostream>\nusing namespace std;\n\nclass Database {\npublic:\n    Database() { cout << \"DB connected\" << endl; }\n    ~Database() { cout << \"DB disconnected\" << endl; }\n    void query(string sql) { cout << \"Query: \" << sql << endl; }\n};\n\nint main() {\n    shared_ptr<Database> db1 = make_shared<Database>(); // count=1\n    cout << \"count: \" << db1.use_count() << endl; // 1\n    {\n        shared_ptr<Database> db2 = db1; // count=2\n        cout << \"count: \" << db1.use_count() << endl; // 2\n        db2->query(\"SELECT *\"); // עובד!\n        {\n            shared_ptr<Database> db3 = db1; // count=3\n            cout << \"count: \" << db1.use_count() << endl; // 3\n        } // db3 נהרס, count=2\n        cout << \"count: \" << db1.use_count() << endl; // 2\n    } // db2 נהרס, count=1\n    cout << \"count: \" << db1.use_count() << endl; // 1\n    // db1 יוצא מscope -> count=0 -> DB disconnected\n    return 0;\n}\n\n// ━━ דוגמה 2: make_shared עדיף על new ━━━━━━━━━━━━━━━━━━━━\nint main() {\n    // ❌ פחות טוב — שני allocations\n    shared_ptr<int> p1(new int(10));\n\n    // ✅ עדיף — allocation אחד (object + control block יחד)\n    auto p2 = make_shared<int>(10);\n\n    // ❌ DANGEROUS — שני shared_ptrs מאותו raw pointer!\n    int* raw = new int(42);\n    shared_ptr<int> bad1(raw);\n    // shared_ptr<int> bad2(raw); // CRASH — double free!\n\n    // ✅ נכון — copy ממשה שhared_ptr\n    auto good1 = make_shared<int>(42);\n    auto good2 = good1; // ✅ שיתוף בטוח\n    return 0;\n}\n\n// ━━ דוגמה 3: shared_ptr לpolymorphism ━━━━━━━━━━━━━━━━━━━━\nclass Animal {\npublic:\n    virtual void speak() = 0;\n    virtual ~Animal() {}\n};\nclass Dog : public Animal {\n    string name;\npublic:\n    Dog(string n) : name(n) {}\n    void speak() override { cout << name << \": Woof!\" << endl; }\n};\nclass Cat2 : public Animal {\npublic:\n    void speak() override { cout << \"Meow!\" << endl; }\n};\n\nint main() {\n    vector<shared_ptr<Animal>> zoo;\n    zoo.push_back(make_shared<Dog>(\"Rex\"));\n    zoo.push_back(make_shared<Cat2>());\n    zoo.push_back(make_shared<Dog>(\"Buddy\"));\n\n    for (auto& a : zoo) a->speak();\n    // Rex: Woof!\n    // Meow!\n    // Buddy: Woof!\n    return 0;\n}\n\n// ━━ דוגמה 4: shared_ptr ב-functions ━━━━━━━━━━━━━━━━━━━━━\nvoid processDb(shared_ptr<Database> db) { // מקבל עותק — count++\n    db->query(\"INSERT...\");\n} // count-- כשיוצא\n\nint main() {\n    auto db = make_shared<Database>(); // count=1\n    processDb(db); // count=2 בפנים, חוזר ל-1 אחרי\n    cout << db.use_count(); // 1 — DB עדיין חי!\n    return 0;\n}",
+      "quiz": [
+        {
+          "question": "מתי shared_ptr משחרר את האובייקט?",
+          "options": ["כשיוצא מscope הראשון", "כשכל shared_ptrs שמצביעים לאובייקט יצאו מscope (count=0)", "ידנית עם release()", "כשקוראים delete"],
+          "correct": 1
+        },
+        {
+          "question": "מה use_count() מחזיר?",
+          "options": ["מספר הבתים שהוקצו", "מספר shared_ptrs שמצביעים לאותו אובייקט", "הcount של weak_ptrs", "תמיד 1"],
+          "correct": 1
+        },
+        {
+          "question": "מדוע make_shared עדיף על shared_ptr<T>(new T)?",
+          "options": ["make_shared מהיר יותר בלבד", "make_shared עושה allocation אחד לobject ולcontrol block יחד, וגם בטוח יותר מexceptions", "new T לא עובד עם shared_ptr", "אין הבדל"],
+          "correct": 1
+        },
+        {
+          "question": "מה הסכנה ביצירת שני shared_ptrs מאותו raw pointer?",
+          "options": ["אין סכנה", "כל אחד יחשוב שcount שלו הוא 1, וכשהם יהרסו — double free crash", "הcount יהיה 2", "שגיאת קומפיילציה"],
+          "correct": 1
+        },
+        {
+          "question": "כאשר שולחים shared_ptr לfunction by value — מה קורה לcount?",
+          "options": ["count לא משתנה", "count גדל ב-1 בfuncion ויורד כשיוצא", "count=0", "UB"],
+          "correct": 1
+        }
+      ],
+      "exercise": [
+        {
+          "prompt": "תרגיל פשוט: צור shared_ptr<string> עם הvalue 'Hello'. צור 3 עותקים נוספים. הדפס use_count() בכל שלב. שחרר אחד אחד ובדוק.",
+          "solution": "#include <memory>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    auto p1 = make_shared<string>(\"Hello\");\n    cout << \"count: \" << p1.use_count() << endl; // 1\n    {\n        auto p2 = p1;\n        cout << \"count: \" << p1.use_count() << endl; // 2\n        {\n            auto p3 = p1;\n            auto p4 = p1;\n            cout << \"count: \" << p1.use_count() << endl; // 4\n        } // p3, p4 destroyed\n        cout << \"count: \" << p1.use_count() << endl; // 2\n    } // p2 destroyed\n    cout << \"count: \" << p1.use_count() << endl; // 1\n    cout << *p1 << endl; // Hello — עדיין חי!\n    return 0;\n}"
+        },
+        {
+          "prompt": "תרגיל בינוני: ממש מערכת Cache פשוטה. Cache<K,V> מחזיק map<K, shared_ptr<V>>. שני clients יכולים לשתף אותו cached object. הדגם שהobject לא ישוחרר כל עוד יש client שמחזיק.",
+          "solution": "#include <memory>\n#include <map>\n#include <string>\n#include <iostream>\nusing namespace std;\n\ntemplate<typename K, typename V>\nclass Cache {\n    map<K, shared_ptr<V>> store;\npublic:\n    void put(const K& key, shared_ptr<V> val) {\n        store[key] = val;\n    }\n    shared_ptr<V> get(const K& key) {\n        auto it = store.find(key);\n        return (it != store.end()) ? it->second : nullptr;\n    }\n    void evict(const K& key) {\n        store.erase(key); // cache releases, but clients may still hold\n    }\n};\n\nint main() {\n    Cache<string, string> cache;\n    auto data = make_shared<string>(\"Expensive computed result\");\n    cache.put(\"result\", data);\n\n    auto client1 = cache.get(\"result\");\n    auto client2 = cache.get(\"result\");\n    cout << \"use_count: \" << data.use_count() << endl; // 4 (data, cache, c1, c2)\n\n    cache.evict(\"result\"); // cache releases its ref\n    cout << \"after evict: \" << data.use_count() << endl; // 3\n\n    cout << *client1 << endl; // still accessible!\n    cout << *client2 << endl; // still accessible!\n    return 0;\n}"
+        },
+        {
+          "prompt": "אתגר: ממש Observer pattern בסיסי עם shared_ptr. Subject מחזיק vector<weak_ptr<Observer>> (כדי לא לשמור חי). Observer יכול לצאת מחיים בשקט. notifyAll() יסיר observers שכבר מתו.",
+          "solution": "#include <memory>\n#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nclass Observer {\n    string name;\npublic:\n    Observer(string n) : name(n) { cout << name << \" subscribed\" << endl; }\n    ~Observer() { cout << name << \" unsubscribed\" << endl; }\n    void update(int event) { cout << name << \" got event: \" << event << endl; }\n};\n\nclass Subject {\n    vector<weak_ptr<Observer>> observers;\npublic:\n    void subscribe(shared_ptr<Observer> obs) {\n        observers.push_back(obs); // weak — לא מוסיף לcount\n    }\n    void notifyAll(int event) {\n        // נסיר expired observers ונקרא לשאר\n        observers.erase(\n            remove_if(observers.begin(), observers.end(),\n                      [](const weak_ptr<Observer>& wp){ return wp.expired(); }),\n            observers.end());\n        for (auto& wp : observers) {\n            if (auto obs = wp.lock()) // lock מנסה לקבל shared_ptr\n                obs->update(event);\n        }\n    }\n    int activeObservers() const { return observers.size(); }\n};\n\nint main() {\n    Subject subject;\n    auto obs1 = make_shared<Observer>(\"Alice\");\n    auto obs2 = make_shared<Observer>(\"Bob\");\n    subject.subscribe(obs1);\n    subject.subscribe(obs2);\n\n    subject.notifyAll(1); // שניהם מקבלים\n    obs2.reset(); // Bob יוצא מהחיים\n    subject.notifyAll(2); // רק Alice\n    cout << \"Active observers: \" << subject.activeObservers() << endl; // 1\n    return 0;\n}"
+        }
+      ]
+    },
+    {
+      "id": "11.4",
+      "title": "weak_ptr — Reference ללא בעלות",
+      "explanation": "<strong>weak_ptr</strong> הוא smart pointer שמצביע לאובייקט <strong>בלי לתרום לreference count</strong>. הוא פותר בעיה ספציפית מאוד: <strong>circular references</strong>.<br><br>דמיינו שני חברים — Alice ומחזיקים references זה לזה. אם שניהם מחזיקים shared_ptr אחד לשני, הcount לעולם לא יגיע ל-0 (Alice מחזיקה Bob, Bob מחזיק Alice) — <strong>memory leak נצחי</strong>!<br><br>weak_ptr אומר: \"אני מכיר את האובייקט אבל לא אחזיק אותו בחיים\". לפני שמשתמשים ב-weak_ptr, צריך להמיר אותו ל-shared_ptr זמני עם <code>lock()</code>. lock() מחזיר null אם האובייקט כבר נהרס.<br><br>מתי להשתמש ב-weak_ptr:<ul><li>Back-references ב-trees (ילד -> הורה)</li><li>Cache שלא אמור לשמור objects בחיים</li><li>Observer pattern — Subject לא אחראי לחיי ה-Observers</li></ul><br><strong>⚠ שגיאה נפוצה:</strong> מנסים לדרפרנס weak_ptr ישירות — לא ניתן! תמיד צריך לקרוא ל-lock() קודם ולבדוק שהתוצאה לא null.",
+      "code": "// ━━ דוגמה 1: circular reference — הבעיה ━━━━━━━━━━━━━━━━\n#include <memory>\n#include <iostream>\nusing namespace std;\n\nstruct Node {\n    int val;\n    shared_ptr<Node> next; // ← strong\n    shared_ptr<Node> prev; // ← strong — PROBLEM!\n    Node(int v) : val(v) { cout << \"Node(\" << v << \") created\" << endl; }\n    ~Node() { cout << \"Node(\" << val << \") destroyed\" << endl; }\n};\n\nvoid circularProblem() {\n    auto a = make_shared<Node>(1); // count_a=1\n    auto b = make_shared<Node>(2); // count_b=1\n    a->next = b;  // count_b=2\n    b->prev = a;  // count_a=2\n    // כשa ו-b יוצאים מscope:\n    // count_a=1 (b עדיין מחזיק!), count_b=1 (a עדיין מחזיק!)\n    // לעולם לא יגיעו ל-0 — LEAK!\n}\n// Nodes אף פעם לא ישוחררו!\n\n// ━━ דוגמה 2: הפתרון עם weak_ptr ━━━━━━━━━━━━━━━━━━━━━━━━\nstruct GoodNode {\n    int val;\n    shared_ptr<GoodNode> next; // ← strong\n    weak_ptr<GoodNode>   prev; // ← weak — SOLUTION!\n    GoodNode(int v) : val(v) { cout << \"GoodNode(\" << v << \") created\" << endl; }\n    ~GoodNode() { cout << \"GoodNode(\" << val << \") destroyed\" << endl; }\n};\n\nvoid fixedList() {\n    auto a = make_shared<GoodNode>(1); // count_a=1\n    auto b = make_shared<GoodNode>(2); // count_b=1\n    a->next = b;  // count_b=2\n    b->prev = a;  // count_a=1 (weak לא מגדיל!)\n    // כשa ו-b יוצאים מscope:\n    // count_a=1->0 — a נהרס -> count_b: 2->1->0 — b נהרס!\n} // שניהם ישוחררו!\n\n// ━━ דוגמה 3: שימוש ב-lock() ━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nvoid demonstrateLock() {\n    auto shared = make_shared<int>(42);\n    weak_ptr<int> weak = shared;\n\n    // כדי להשתמש ב-weak_ptr, צריך lock()\n    if (auto locked = weak.lock()) { // הצליח — האובייקט חי\n        cout << \"Value: \" << *locked << endl; // 42\n        cout << \"use_count: \" << locked.use_count() << endl; // 2 (shared + locked)\n    }\n\n    shared.reset(); // משחרר את האובייקט\n\n    if (auto locked = weak.lock()) { // נכשל — האובייקט נהרס\n        cout << \"Value: \" << *locked;\n    } else {\n        cout << \"Object already destroyed!\" << endl;\n    }\n}\n\n// ━━ דוגמה 4: weak_ptr לbacklinks בעץ ━━━━━━━━━━━━━━━━━━━\nstruct TreeNode {\n    int val;\n    shared_ptr<TreeNode> left, right;\n    weak_ptr<TreeNode> parent; // back-link — weak!\n\n    TreeNode(int v) : val(v) {}\n};\n\nint main() {\n    auto root = make_shared<TreeNode>(1);\n    auto left = make_shared<TreeNode>(2);\n    auto right = make_shared<TreeNode>(3);\n\n    root->left = left;    // root owns left\n    root->right = right;  // root owns right\n    left->parent = root;  // left references root (weak!)\n    right->parent = root; // right references root (weak!)\n\n    // navigate up\n    if (auto p = left->parent.lock())\n        cout << \"Parent of left: \" << p->val << endl; // 1\n    return 0;\n}",
+      "quiz": [
+        {
+          "question": "מה weak_ptr.lock() מחזיר?",
+          "options": ["reference לאובייקט", "shared_ptr — null אם האובייקט נהרס, אחרת shared_ptr תקין", "bool", "raw pointer"],
+          "correct": 1
+        },
+        {
+          "question": "מדוע weak_ptr לא מגדיל את ה-reference count?",
+          "options": ["זו מגבלה טכנית", "בעצם — כדי לא לשמור אובייקט בחיים בשביל reference שלא אמור להיות owner", "weak_ptr לא קשור לshared_ptr", "זה שגיאה ב-STL"],
+          "correct": 1
+        },
+        {
+          "question": "מה יגרם אם שני nodes מחזיקים shared_ptr אחד לשני?",
+          "options": ["עובד מצוין", "Circular reference — use_count לעולם לא יגיע ל-0, גורם לmemory leak", "שגיאת קומפיילציה", "automatic cleanup"],
+          "correct": 1
+        },
+        {
+          "question": "מה expired() על weak_ptr בודק?",
+          "options": ["אם ה-weak_ptr ישן", "אם האובייקט שהweakptr מצביע אליו כבר נהרס", "אם הuse_count > 1", "אם הweakptr null"],
+          "correct": 1
+        },
+        {
+          "question": "מה הסדר הנכון לשימוש ב-weak_ptr?",
+          "options": ["*wp ישירות", "wp.get() ואז dereference", "auto sp = wp.lock(); if(sp) { use sp; }", "wp->method() ישירות"],
+          "correct": 2
+        }
+      ],
+      "exercise": [
+        {
+          "prompt": "תרגיל פשוט: צור shared_ptr<int>. צור weak_ptr ממנו. (1) בדוק expired() לפני ואחרי reset() של shared_ptr. (2) נסה lock() בשני המקרים.",
+          "solution": "#include <memory>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    auto sp = make_shared<int>(99);\n    weak_ptr<int> wp = sp;\n\n    cout << \"expired before reset: \" << wp.expired() << endl; // 0 (false)\n    if (auto locked = wp.lock())\n        cout << \"Value: \" << *locked << endl; // 99\n\n    sp.reset(); // משחרר האובייקט\n\n    cout << \"expired after reset: \" << wp.expired() << endl; // 1 (true)\n    if (auto locked = wp.lock())\n        cout << \"Value: \" << *locked;\n    else\n        cout << \"Object gone!\" << endl; // נדפס זאת\n    return 0;\n}"
+        },
+        {
+          "prompt": "תרגיל בינוני: ממש doubly linked list עם shared_ptr + weak_ptr. כל node מחזיק shared_ptr<Node> next ו-weak_ptr<Node> prev. הדגם שאין circular reference על ידי הדפסת הhashים שנהרסים כשהlist יוצא מscope.",
+          "solution": "#include <memory>\n#include <iostream>\nusing namespace std;\n\nstruct DNode {\n    int val;\n    shared_ptr<DNode> next;\n    weak_ptr<DNode>   prev;\n    DNode(int v) : val(v) { cout << \"DNode(\" << v << \") alive\" << endl; }\n    ~DNode() { cout << \"DNode(\" << val << \") freed\" << endl; }\n};\n\nint main() {\n    cout << \"Building list...\" << endl;\n    {\n        auto n1 = make_shared<DNode>(1);\n        auto n2 = make_shared<DNode>(2);\n        auto n3 = make_shared<DNode>(3);\n\n        n1->next = n2; n2->prev = n1;\n        n2->next = n3; n3->prev = n2;\n\n        // navigate forward\n        cout << \"Forward: \";\n        for (auto cur = n1; cur; cur = cur->next)\n            cout << cur->val << \" \";\n        cout << endl;\n\n        // navigate backward from n3\n        cout << \"Backward: \";\n        for (auto cur = n3; cur; ) {\n            cout << cur->val << \" \";\n            auto wp = cur->prev;\n            cur = wp.lock();\n        }\n        cout << endl;\n    } // n1,n2,n3 freed in order\n    cout << \"Done\" << endl;\n    return 0;\n}"
+        },
+        {
+          "prompt": "אתגר: ממש WeakCache<K,V> — cache שמחזיק weak_ptrs לobjects. get() מחזיר shared_ptr אם עדיין חי. put() מקבל shared_ptr ושומר weak. cleanup() מסיר expired entries. הדגם שlongLived שורד, shortLived לא.",
+          "solution": "#include <memory>\n#include <map>\n#include <string>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\ntemplate<typename K, typename V>\nclass WeakCache {\n    map<K, weak_ptr<V>> store;\npublic:\n    void put(const K& key, shared_ptr<V> val) {\n        store[key] = val; // שומר weak — לא מוסיף לcount!\n    }\n    shared_ptr<V> get(const K& key) {\n        auto it = store.find(key);\n        if (it == store.end()) return nullptr;\n        return it->second.lock(); // null אם expired\n    }\n    void cleanup() {\n        for (auto it = store.begin(); it != store.end(); ) {\n            if (it->second.expired()) it = store.erase(it);\n            else ++it;\n        }\n    }\n    int size() const { return store.size(); }\n};\n\nint main() {\n    WeakCache<string, string> cache;\n    auto longLived = make_shared<string>(\"I survive\");\n    {\n        auto shortLived = make_shared<string>(\"I die soon\");\n        cache.put(\"long\", longLived);\n        cache.put(\"short\", shortLived);\n        cout << \"Cache size: \" << cache.size() << endl; // 2\n    } // shortLived destroyed here\n\n    cache.cleanup();\n    cout << \"After cleanup: \" << cache.size() << endl; // 1\n\n    auto result = cache.get(\"long\");\n    cout << (result ? *result : \"not found\") << endl; // I survive\n\n    auto gone = cache.get(\"short\");\n    cout << (gone ? *gone : \"not found\") << endl; // not found\n    return 0;\n}"
+        }
+      ]
+    },
+    {
+      "id": "11.5",
+      "title": "Move Semantics ו-Rule of Five",
+      "explanation": "<strong>Move semantics</strong> (C++11) היא אחת התוספות החשובות ביותר לC++. עד C++11, כל העתקה (copy) היתה <em>deep copy</em> — מעתיקים את כל הנתונים. עם move, אפשר ל<em>גנוב</em> את המשאבים מהאובייקט המקורי במקום להעתיק אותם.<br><br>חשבו על moving a house — במקום לבנות בית חדש זהה (copy), אתם פשוט מחליפים את הכתובת בשטר הבעלות (move). הבית הישן נשאר ריק (nullptr).<br><br><strong>Rule of Five</strong>: אם מגדירים אחד מהחמישה הבאים, צריך להגדיר את כולם:<ul><li>Destructor</li><li>Copy constructor</li><li>Copy assignment operator</li><li>Move constructor</li><li>Move assignment operator</li></ul><br>זה מרחיב את Rule of Three הישן (ללא move).<br><br>מה זה <code>rvalue reference (&&)</code>? rvalue הוא ביטוי זמני — ערך שאין לו שם (כמו 5, או התוצאה של פונקציה). <code>&&</code> מאפשר לנו \"לתפוס\" אותם ולגנוב את משאביהם.<br><br><strong>⚠ שגיאה נפוצה:</strong> אחרי <code>std::move(x)</code>, אסור להשתמש ב-x (הוא במצב valid אבל unspecified). <code>std::move()</code> הוא cast בלבד — הוא לא זזin! ה-move עצמו קורה ב-constructor.<br><br><strong>⚠ שגיאה נפוצה:</strong> כותבים <code>return std::move(localVar)</code> — זה מיותר ואפילו מזיק! NRVO (Named Return Value Optimization) כבר עושה זאת אוטומטית.",
+      "code": "// ━━ דוגמה 1: ההבדל בין copy ל-move ━━━━━━━━━━━━━━━━━━━━━\n#include <iostream>\n#include <string>\nusing namespace std;\n\nclass BigArray {\n    int* data;\n    int size;\npublic:\n    BigArray(int n) : size(n), data(new int[n]) {\n        cout << \"Constructed size=\" << n << endl;\n    }\n    // Copy constructor — מעתיק הכל\n    BigArray(const BigArray& other) : size(other.size), data(new int[other.size]) {\n        copy(other.data, other.data + size, data);\n        cout << \"COPIED (expensive!)\" << endl;\n    }\n    // Move constructor — גונב!\n    BigArray(BigArray&& other) noexcept\n        : size(other.size), data(other.data) { // גונבים pointer\n        other.data = nullptr; // מאפסים מקור\n        other.size = 0;\n        cout << \"MOVED (cheap!)\" << endl;\n    }\n    ~BigArray() { delete[] data; cout << \"Destroyed\" << endl; }\n    int getSize() const { return size; }\n};\n\nint main() {\n    BigArray arr1(1000000); // Constructed\n    BigArray arr2 = arr1;   // COPIED\n    BigArray arr3 = move(arr1); // MOVED\n    cout << \"arr1 size: \" << arr1.getSize() << endl; // 0 — empty!\n    cout << \"arr3 size: \" << arr3.getSize() << endl; // 1000000\n    return 0;\n}\n\n// ━━ דוגמה 2: Rule of Five — full class ━━━━━━━━━━━━━━━━━━\nclass Buffer {\n    char* data;\n    int   size;\npublic:\n    // (1) Constructor\n    Buffer(int n, char fill='0') : size(n), data(new char[n]) {\n        fill_n(data, n, fill);\n        cout << \"Buffer(\" << n << \") created\" << endl;\n    }\n    // (2) Destructor\n    ~Buffer() {\n        delete[] data;\n        cout << \"Buffer destroyed\" << endl;\n    }\n    // (3) Copy constructor\n    Buffer(const Buffer& other) : size(other.size), data(new char[other.size]) {\n        copy(other.data, other.data + size, data);\n        cout << \"Buffer copied\" << endl;\n    }\n    // (4) Copy assignment\n    Buffer& operator=(const Buffer& other) {\n        if (this != &other) { // self-assignment check!\n            delete[] data;\n            size = other.size;\n            data = new char[size];\n            copy(other.data, other.data + size, data);\n        }\n        cout << \"Buffer copy-assigned\" << endl;\n        return *this;\n    }\n    // (5) Move constructor\n    Buffer(Buffer&& other) noexcept\n        : size(other.size), data(other.data) {\n        other.data = nullptr;\n        other.size = 0;\n        cout << \"Buffer moved\" << endl;\n    }\n    // (6) Move assignment\n    Buffer& operator=(Buffer&& other) noexcept {\n        if (this != &other) {\n            delete[] data; // שחרר נוכחי\n            data = other.data;  // גנוב\n            size = other.size;\n            other.data = nullptr;\n            other.size = 0;\n        }\n        cout << \"Buffer move-assigned\" << endl;\n        return *this;\n    }\n    int getSize() const { return size; }\n};\n\nint main() {\n    Buffer b1(10, 'A');\n    Buffer b2 = b1;         // copy\n    Buffer b3 = move(b1);   // move — b1 is now empty\n    Buffer b4(5, 'B');\n    b4 = move(b2);          // move assignment\n    cout << \"b3 size: \" << b3.getSize() << endl; // 10\n    cout << \"b4 size: \" << b4.getSize() << endl; // 10\n    return 0;\n}\n\n// ━━ דוגמה 3: rvalue vs lvalue ━━━━━━━━━━━━━━━━━━━━━━━━━━\nvoid process(string& s) { cout << \"lvalue: \" << s << endl; }\nvoid process(string&& s) { cout << \"rvalue: \" << s << endl; }\n\nint main() {\n    string name = \"Alice\";\n    process(name);         // lvalue — has a name\n    process(\"Bob\");        // rvalue — temporary\n    process(move(name));   // rvalue — forced move\n    // name is now in unspecified state!\n    return 0;\n}",
+      "quiz": [
+        {
+          "question": "מה ה-Rule of Five?",
+          "options": ["חמש כללי safety", "אם מגדירים אחד מ: destructor, copy ctor, copy assign, move ctor, move assign — הגדר את כולם", "חמש ה-smart pointers", "חמישה containers שחייבים לדעת"],
+          "correct": 1
+        },
+        {
+          "question": "מה קורה לאובייקט המקורי אחרי move?",
+          "options": ["נהרס מיידית", "נמחק הזיכרון שלו", "במצב valid אבל unspecified (לרוב empty/null)", "לא משתנה"],
+          "correct": 2
+        },
+        {
+          "question": "מה std::move() עושה?",
+          "options": ["מזיז פיזית את האובייקט בזיכרון", "cast ל-rvalue reference — מאפשר calling move constructor", "מעתיק אובייקט", "משחרר זיכרון"],
+          "correct": 1
+        },
+        {
+          "question": "מדוע move constructor מסומן noexcept?",
+          "options": ["זו דרישה חובה", "מאפשר לSTL (למשל vector::resize) להשתמש במoveבמקום copy כשמגדיל", "מהירות בלבד", "אין סיבה מיוחדת"],
+          "correct": 1
+        },
+        {
+          "question": "מה NRVO?",
+          "options": ["Named Reference Value Operation", "Named Return Value Optimization — קומפיילר מבצע move/copy elision אוטומטי ב-return", "שגיאת קומפיילציה", "nullptr Value Override"],
+          "correct": 1
+        }
+      ],
+      "exercise": [
+        {
+          "prompt": "תרגיל פשוט: כתוב class StringWrapper עם Rule of Three (בלי move). הדגם שcopy הוא deep copy. הדפס הודעות בכל constructor ו-destructor.",
+          "solution": "#include <cstring>\n#include <iostream>\nusing namespace std;\n\nclass StringWrapper {\n    char* data;\n    int len;\npublic:\n    StringWrapper(const char* s) : len(strlen(s)) {\n        data = new char[len+1];\n        strcpy(data, s);\n        cout << \"Created: \" << data << endl;\n    }\n    ~StringWrapper() {\n        cout << \"Destroyed: \" << data << endl;\n        delete[] data;\n    }\n    StringWrapper(const StringWrapper& o) : len(o.len) {\n        data = new char[len+1];\n        strcpy(data, o.data);\n        cout << \"Copied: \" << data << endl;\n    }\n    StringWrapper& operator=(const StringWrapper& o) {\n        if (this != &o) {\n            delete[] data;\n            len = o.len;\n            data = new char[len+1];\n            strcpy(data, o.data);\n        }\n        cout << \"Assigned: \" << data << endl;\n        return *this;\n    }\n    void print() const { cout << data << endl; }\n};\n\nint main() {\n    StringWrapper a(\"Hello\");\n    StringWrapper b = a; // deep copy\n    StringWrapper c(\"World\");\n    c = a; // copy assignment\n    a.print(); b.print(); c.print();\n    return 0;\n}"
+        },
+        {
+          "prompt": "תרגיל בינוני: הוסף move constructor ו-move assignment operator ל-StringWrapper מהתרגיל הקודם. הדגם שafter move, האובייקט המקורי ריק.",
+          "solution": "#include <cstring>\n#include <iostream>\nusing namespace std;\n\nclass StringWrapper {\n    char* data;\n    int len;\npublic:\n    StringWrapper(const char* s = \"\") : len(strlen(s)) {\n        data = new char[len+1];\n        strcpy(data, s);\n        cout << \"Created: '\" << data << \"'\" << endl;\n    }\n    ~StringWrapper() {\n        cout << \"Destroyed: '\" << (data ? data : \"null\") << \"'\" << endl;\n        delete[] data;\n    }\n    StringWrapper(const StringWrapper& o) : len(o.len) {\n        data = new char[len+1];\n        strcpy(data, o.data);\n        cout << \"Copied: '\" << data << \"'\" << endl;\n    }\n    StringWrapper& operator=(const StringWrapper& o) {\n        if (this != &o) {\n            delete[] data; len = o.len;\n            data = new char[len+1]; strcpy(data, o.data);\n        }\n        return *this;\n    }\n    // Move constructor\n    StringWrapper(StringWrapper&& o) noexcept : data(o.data), len(o.len) {\n        o.data = nullptr; o.len = 0;\n        cout << \"Moved!\" << endl;\n    }\n    // Move assignment\n    StringWrapper& operator=(StringWrapper&& o) noexcept {\n        if (this != &o) {\n            delete[] data;\n            data = o.data; len = o.len;\n            o.data = nullptr; o.len = 0;\n        }\n        cout << \"Move-assigned!\" << endl;\n        return *this;\n    }\n    bool empty() const { return data == nullptr || len == 0; }\n    void print() const { cout << (data ? data : \"<empty>\") << endl; }\n};\n\nint main() {\n    StringWrapper a(\"Hello\");\n    StringWrapper b = move(a); // move!\n    a.print(); // <empty>\n    b.print(); // Hello\n    return 0;\n}"
+        },
+        {
+          "prompt": "אתגר: ממש template class UniqueArray<T> שמחזיק dynamic array. ממש את כל Rule of Five. הוסף operator[] ו-size(). בדוק performance: compare timing של copy vs move של array גדול.",
+          "solution": "#include <algorithm>\n#include <chrono>\n#include <iostream>\nusing namespace std;\n\ntemplate<typename T>\nclass UniqueArray {\n    T* data;\n    int sz;\npublic:\n    UniqueArray(int n, T init = T{}) : sz(n), data(new T[n]) {\n        fill(data, data+n, init);\n    }\n    ~UniqueArray() { delete[] data; }\n    UniqueArray(const UniqueArray& o) : sz(o.sz), data(new T[o.sz]) {\n        copy(o.data, o.data+sz, data);\n    }\n    UniqueArray& operator=(const UniqueArray& o) {\n        if (this != &o) {\n            delete[] data; sz = o.sz; data = new T[sz];\n            copy(o.data, o.data+sz, data);\n        }\n        return *this;\n    }\n    UniqueArray(UniqueArray&& o) noexcept : data(o.data), sz(o.sz) {\n        o.data = nullptr; o.sz = 0;\n    }\n    UniqueArray& operator=(UniqueArray&& o) noexcept {\n        if (this != &o) {\n            delete[] data; data = o.data; sz = o.sz;\n            o.data = nullptr; o.sz = 0;\n        }\n        return *this;\n    }\n    T& operator[](int i) { return data[i]; }\n    int size() const { return sz; }\n};\n\nint main() {\n    const int N = 10000000;\n    UniqueArray<int> big(N, 42);\n\n    auto t1 = chrono::high_resolution_clock::now();\n    UniqueArray<int> copied = big; // COPY\n    auto t2 = chrono::high_resolution_clock::now();\n    UniqueArray<int> moved = move(big); // MOVE\n    auto t3 = chrono::high_resolution_clock::now();\n\n    auto copyTime = chrono::duration_cast<chrono::milliseconds>(t2-t1).count();\n    auto moveTime = chrono::duration_cast<chrono::microseconds>(t3-t2).count();\n    cout << \"Copy time: \" << copyTime << \"ms\" << endl;\n    cout << \"Move time: \" << moveTime << \"us\" << endl; // microseconds — nearly instant!\n    return 0;\n}"
+        }
+      ]
     }
   ],
-  "summary": "שבוע 11 מכסה lambdas ו-STL containers מתקדם. Lambda היא פונקציה אנונימית inline עם capture list ([], [=], [&], [x,&y]). STL containers: vector (random access), list (insert/delete O(1)), map (sorted key-value), unordered_map (hash), set (unique sorted), queue (FIFO), stack (LIFO). בחרו container לפי הפעולות הנפוצות.",
-  "weekQuiz": [
-    {
-      "question": "[threshold](int x){ return x > threshold; } — אם threshold הוא local variable, מה capture mode?",
-      "options": ["by reference", "by value (עותק של threshold)", "global", "שגיאה"],
-      "correct": 1
-    },
-    {
-      "question": "מה ה-complexity של map::find(key)?",
-      "options": ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
-      "correct": 1
-    },
-    {
-      "question": "vector vs list — מה עדיף לrandom access (a[i])?",
-      "options": ["list", "vector — O(1) vs O(n) ב-list", "שווה", "תלוי ב-size"],
-      "correct": 1
-    }
-  ]
+  "summary": "• Smart pointers פותרים: memory leaks, double free, dangling pointers\n• RAII: קח משאב בconstructor, שחרר בdestructor — תמיד יקרא\n• unique_ptr: בעלות בלעדית, לא ניתן להעתקה, move בלבד, overhead=0\n• shared_ptr: בעלות משותפת, reference counting, שחרור כשcount=0\n• make_shared עדיף על new — allocation אחד\n• weak_ptr: reference ללא בעלות, מונע circular references\n• lock() על weak_ptr — מחזיר shared_ptr or null אם expired\n• Rule of Five: אם מגדירים אחד מ-5, הגדר את כולם\n• Move semantics: גניבת משאבים מtemporary objects — O(1) במקום O(n)\n• std::move(): cast ל-rvalue, לא move עצמו\n• noexcept על move — מאפשר STL לbחור move על copy",
+  "cheatsheet": "#include <memory>\n\n// unique_ptr — exclusive ownership\nauto up = make_unique<T>(args);\nup->method();          // use\nauto up2 = move(up);   // transfer ownership\nup.get();              // raw pointer (no ownership transfer)\nup.reset();            // free and set null\n\n// shared_ptr — shared ownership\nauto sp = make_shared<T>(args);\nsp.use_count();        // reference count\nauto sp2 = sp;         // copy — count++\nsp.reset();            // count--, free if count==0\n\n// weak_ptr — non-owning reference\nweak_ptr<T> wp = sp;\nif (auto locked = wp.lock()) { /* use locked */ }\nwp.expired();          // true if object is gone\n\n// Rule of Five\nclass MyClass {\n    ~MyClass();                           // destructor\n    MyClass(const MyClass&);              // copy ctor\n    MyClass& operator=(const MyClass&);   // copy assign\n    MyClass(MyClass&&) noexcept;          // move ctor\n    MyClass& operator=(MyClass&&) noexcept; // move assign\n};\n\n// Move\nauto b = move(a);   // a is now in valid-but-unspecified state"
 }

@@ -1,83 +1,243 @@
 {
-  "title": "STL",
-  "description": "Standard Template Library — containers, iterators, algorithms",
+  "title": "STL Algorithms, sort, find, transform, accumulate, Lambdas",
+  "description": "שבוע 10: אלגוריתמים סטנדרטיים מה-STL — sort, find, transform, accumulate, for_each, count_if, remove_if, וכוח ה-lambda expressions",
   "topics": [
     {
       "id": "10.1",
-      "title": "STL — מבוא",
-      "explanation": "ה-<strong>STL</strong> (Standard Template Library) היא ספריית C++ סטנדרטית שמספקת containers, iterators ו-algorithms. היא נבנתה על templates כדי לעבוד עם כל טיפוס.<br><br>שלושת ה-pillars של STL:<ul><li><strong>Containers</strong>: מבני נתונים מוכנים — vector, list, map, set, queue, stack, deque, unordered_map...</li><li><strong>Iterators</strong>: אובייקטים שמצביעים לאלמנטים ב-container, מאפשרים traversal</li><li><strong>Algorithms</strong>: sort, find, count, transform, copy, for_each, remove_if...</li></ul><br>עיקרון STL: algorithms עובדים על ranges [begin, end) — הכוונה לזוג iterators. זה מאפשר לאלגוריתם לעבוד על כל container.",
-      "code": "// ── דוגמה 1: vector + sort + find ───────────────────────\n#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<int> v = {5, 3, 1, 4, 2};\n\n    sort(v.begin(), v.end());         // sort ascending\n    for (int x : v) cout << x << \" \"; // 1 2 3 4 5\n\n    auto it = find(v.begin(), v.end(), 3);\n    if (it != v.end())\n        cout << \"Found 3 at pos: \" << (it - v.begin()); // 2\n\n    // reverse sort\n    sort(v.begin(), v.end(), greater<int>());\n    for (int x : v) cout << x << \" \"; // 5 4 3 2 1\n}\n\n// ── דוגמה 2: algorithms ──────────────────────────────────\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5, 6, 7, 8};\n\n    // count_if — count elements matching predicate\n    int evens = count_if(v.begin(), v.end(), [](int x){ return x%2==0; });\n    cout << evens; // 4\n\n    // transform — apply function to each element\n    vector<int> doubled(v.size());\n    transform(v.begin(), v.end(), doubled.begin(), [](int x){ return x*2; });\n    // doubled = {2,4,6,8,10,12,14,16}\n\n    // remove_if + erase idiom\n    v.erase(remove_if(v.begin(), v.end(), [](int x){ return x%2!=0; }),\n            v.end());\n    // v = {2,4,6,8} — only evens\n}\n\n// ── דוגמה 3: iterators ───────────────────────────────────\nint main() {\n    vector<int> v = {10, 20, 30, 40};\n\n    // iterator types\n    for (auto it = v.begin(); it != v.end(); ++it)\n        cout << *it << \" \";  // 10 20 30 40\n\n    // reverse iterator\n    for (auto rit = v.rbegin(); rit != v.rend(); ++rit)\n        cout << *rit << \" \"; // 40 30 20 10\n}",
+      "title": "מבוא ל-STL Algorithms — sort ו-find",
+      "explanation": "<strong>STL Algorithms</strong> הם אוסף של פונקציות מוכנות שמגיעות עם C++ ועובדות על כל container. חשבו עליהן כ\"כלים שכבר מישהו כתב עבורכם\" — במקום לכתוב לולאת for כדי למיין מערך, פשוט קוראים ל-<code>sort()</code>.<br><br>כדי להשתמש ב-algorithms צריך לכלול את הקובץ <code>#include &lt;algorithm&gt;</code>. כל ה-algorithms עובדים עם מה שנקרא <strong>range</strong> — זוג iterators שמייצגים [begin, end). שימו לב לסוגריים: begin נכלל, end לא נכלל — כמו slice ב-Python.<br><br><strong>sort()</strong> ממיין את האלמנטים בטווח. ברירת המחדל היא סדר עולה (ascending). הוא עובד על vectors, arrays, ועוד. הסיבוכיות היא O(n log n) — מהיר מאוד!<br><br><strong>find()</strong> מחפש ערך ספציפי בטווח. הוא מחזיר iterator לאיבר הראשון שנמצא, או <code>end()</code> אם לא נמצא. <strong>⚠ שגיאה נפוצה:</strong> לא בודקים אם find() החזיר end() לפני שמשתמשים בתוצאה — זה גורם ל-crash!<br><br>כלל אצבע: תמיד כתבו <code>if (it != v.end())</code> לפני שאתם עושים <code>*it</code> על תוצאת find.<br><br><strong>⚠ שגיאה נפוצה נוספת:</strong> sort() דורש <strong>Random Access Iterators</strong> — הוא עובד על vector ו-array, אבל לא על list (כי list לא תומך בגישה אקראית). לmיון list צריך <code>list.sort()</code>.",
+      "code": "// ━━ דוגמה 1: sort — הפשוטה ביותר ━━━━━━━━━━━━━━━━━━━━━━━\n#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<int> v = {5, 3, 1, 4, 2};\n    sort(v.begin(), v.end());          // מיון עולה (ברירת מחדל)\n    for (int x : v) cout << x << \" \"; // output: 1 2 3 4 5\n    return 0;\n}\n\n// ━━ דוגמה 2: sort ב-descending (יורד) ━━━━━━━━━━━━━━━━━━━\nint main() {\n    vector<int> v = {5, 3, 1, 4, 2};\n    sort(v.begin(), v.end(), greater<int>());  // מיון יורד\n    for (int x : v) cout << x << \" \";         // output: 5 4 3 2 1\n    return 0;\n}\n\n// ━━ דוגמה 3: find — חיפוש ערך ━━━━━━━━━━━━━━━━━━━━━━━━━━\nint main() {\n    vector<int> v = {10, 20, 30, 40, 50};\n\n    // חיפוש ערך קיים\n    auto it = find(v.begin(), v.end(), 30);\n    if (it != v.end()) {                      // ALWAYS check!\n        cout << \"Found 30 at index: \" << (it - v.begin()); // output: 2\n    }\n\n    // חיפוש ערך שלא קיים\n    auto it2 = find(v.begin(), v.end(), 99);\n    if (it2 == v.end()) {\n        cout << \"99 not found\"; // output: 99 not found\n    }\n    return 0;\n}\n\n// ━━ דוגמה 4 — WRONG vs RIGHT: שגיאה נפוצה ━━━━━━━━━━━━━━\nint main() {\n    vector<int> v = {1, 2, 3};\n\n    // ❌ WRONG — לא בודקים! גורם ל-crash אם לא נמצא\n    // auto it = find(v.begin(), v.end(), 99);\n    // cout << *it; // CRASH: dereferencing end() iterator!\n\n    // ✅ RIGHT\n    auto it = find(v.begin(), v.end(), 99);\n    if (it != v.end()) {\n        cout << *it;\n    } else {\n        cout << \"Not found — safe!\";\n    }\n    return 0;\n}\n\n// ━━ דוגמה 5: sort strings + find ━━━━━━━━━━━━━━━━━━━━━━━━\nint main() {\n    vector<string> names = {\"Charlie\", \"Alice\", \"Bob\", \"David\"};\n\n    sort(names.begin(), names.end()); // לפי סדר אלפביתי\n    for (auto& n : names) cout << n << \" \";\n    // output: Alice Bob Charlie David\n\n    auto it = find(names.begin(), names.end(), \"Bob\");\n    if (it != names.end())\n        cout << \"\\nBob is at index \" << (it - names.begin()); // 1\n    return 0;\n}",
       "quiz": [
         {
-          "question": "מה מחזירה find() כשלא מוצאת?",
-          "options": ["nullptr", "-1", "end()", "false"],
+          "question": "מה מחזירה find() כשהיא לא מוצאת את הערך?",
+          "options": ["nullptr", "-1", "end() iterator", "false"],
           "correct": 2
         },
         {
-          "question": "מה range [begin, end) אומר?",
+          "question": "מה הסיבוכיות של std::sort()?",
+          "options": ["O(n)", "O(n²)", "O(n log n)", "O(log n)"],
+          "correct": 2
+        },
+        {
+          "question": "מה פירוש הטווח [begin, end) ב-STL?",
           "options": ["כולל שניהם", "כולל begin, לא כולל end", "לא כולל שניהם", "כולל end, לא כולל begin"],
           "correct": 1
         },
         {
-          "question": "remove_if לבד לא מוחק מ-vector. מה צריך גם?",
-          "options": ["לא צריך עוד", "erase() על הrange שה-remove_if מחזיר", "clear()", "delete"],
-          "correct": 1
+          "question": "מה יקרה בקוד הבא? vector<int> v={1,2,3}; auto it=find(v.begin(),v.end(),99); cout<<*it;",
+          "options": ["מדפיס 99", "מדפיס 0", "שגיאת קומפיילציה", "התנהגות לא מוגדרת (UB) / Crash"],
+          "correct": 3
         },
         {
-          "question": "מה transform עושה?",
-          "options": ["ממיין", "מחיל פונקציה על כל אלמנט ומעתיק לcontainer חדש", "סופר", "מסנן"],
+          "question": "מדוע sort() לא עובד על std::list?",
+          "options": ["list לא תומכת ב-sort בכלל", "sort דורש Random Access Iterators ול-list יש Bidirectional בלבד", "list לא נתמכת ב-STL", "sort עובד רק על מספרים"],
           "correct": 1
         }
       ],
-      "exercise": {
-        "prompt": "צור vector<string> עם 5 שמות. מיין לפי אורך. הדפס. ספור כמה שמות מתחילים ב-'A'. מחק כל שם שאורכו < 4.",
-        "solution": "#include <vector>\n#include <algorithm>\n#include <string>\nusing namespace std;\n\nint main() {\n    vector<string> names = {\"Alice\",\"Bob\",\"Anna\",\"David\",\"Eve\"};\n\n    // Sort by length\n    sort(names.begin(), names.end(),\n         [](const string& a, const string& b){ return a.size() < b.size(); });\n    for (auto& n : names) cout << n << \" \"; // Bob Eve Anna Alice David\n\n    // Count names starting with 'A'\n    int aCount = count_if(names.begin(), names.end(),\n        [](const string& s){ return !s.empty() && s[0] == 'A'; });\n    cout << \"Starting with A: \" << aCount; // 2\n\n    // Remove short names\n    names.erase(\n        remove_if(names.begin(), names.end(),\n            [](const string& s){ return s.size() < 4; }),\n        names.end());\n    for (auto& n : names) cout << n << \" \"; // Anna Alice David\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "תרגיל פשוט: צור vector<int> עם הערכים {8, 3, 7, 1, 9, 2, 5, 4, 6}. (1) מיין בסדר עולה והדפס. (2) מיין בסדר יורד והדפס. (3) חפש את הערך 7 והדפס את האינדקס שלו.",
+          "solution": "#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<int> v = {8, 3, 7, 1, 9, 2, 5, 4, 6};\n\n    // (1) מיון עולה\n    sort(v.begin(), v.end());\n    cout << \"Ascending: \";\n    for (int x : v) cout << x << \" \"; // 1 2 3 4 5 6 7 8 9\n    cout << endl;\n\n    // (2) מיון יורד\n    sort(v.begin(), v.end(), greater<int>());\n    cout << \"Descending: \";\n    for (int x : v) cout << x << \" \"; // 9 8 7 6 5 4 3 2 1\n    cout << endl;\n\n    // (3) חיפוש 7 (אחרי מיון יורד, הוא באינדקס 2)\n    auto it = find(v.begin(), v.end(), 7);\n    if (it != v.end())\n        cout << \"7 found at index \" << (it - v.begin()); // 2\n    return 0;\n}"
+        },
+        {
+          "prompt": "תרגיל בינוני: צור vector<string> עם שמות: {\"Alice\", \"Bob\", \"Charlie\", \"Anna\", \"David\", \"Eve\"}. (1) מיין לפי אורך השם (קצר קודם), אם שווה — לפי אלפביתי. (2) חפש את \"Charlie\" והדפס אם נמצא ואיפה. (3) מיין חזרה לפי אלפביתי רגיל.",
+          "solution": "#include <vector>\n#include <algorithm>\n#include <string>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<string> names = {\"Alice\", \"Bob\", \"Charlie\", \"Anna\", \"David\", \"Eve\"};\n\n    // (1) מיון לפי אורך, שוויון — אלפביתי\n    sort(names.begin(), names.end(), [](const string& a, const string& b) {\n        if (a.size() != b.size()) return a.size() < b.size();\n        return a < b;\n    });\n    cout << \"By length: \";\n    for (auto& n : names) cout << n << \" \";\n    // Bob Eve Anna Alice David Charlie\n    cout << endl;\n\n    // (2) חיפוש Charlie\n    auto it = find(names.begin(), names.end(), \"Charlie\");\n    if (it != names.end())\n        cout << \"Charlie at index \" << (it - names.begin()) << endl;\n\n    // (3) מיון אלפביתי\n    sort(names.begin(), names.end());\n    for (auto& n : names) cout << n << \" \";\n    // Alice Anna Bob Charlie David Eve\n    return 0;\n}"
+        },
+        {
+          "prompt": "אתגר: כתוב פונקציה template בשם findAll() שמקבלת vector<T> וערך ומחזירה vector<int> של כל האינדקסים שבהם הערך מופיע. השתמש ב-find() בתוך לולאה. בדוק עם vector<int> שיש בו כפילויות.",
+          "solution": "#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\ntemplate <typename T>\nvector<int> findAll(const vector<T>& v, const T& target) {\n    vector<int> indices;\n    auto it = v.begin();\n    while (true) {\n        it = find(it, v.end(), target);\n        if (it == v.end()) break;\n        indices.push_back(it - v.begin());\n        ++it; // מתקדמים כדי לא למצוא אותו שוב\n    }\n    return indices;\n}\n\nint main() {\n    vector<int> v = {3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5};\n    auto indices = findAll(v, 5);\n    cout << \"5 appears at indices: \";\n    for (int i : indices) cout << i << \" \"; // 4 8 10\n\n    vector<string> names = {\"Alice\", \"Bob\", \"Alice\", \"Carol\", \"Alice\"};\n    auto nameIndices = findAll(names, string(\"Alice\"));\n    cout << \"\\nAlice at: \";\n    for (int i : nameIndices) cout << i << \" \"; // 0 2 4\n    return 0;\n}"
+        }
+      ]
     },
     {
-      "id": "10.3",
-      "title": "Function Objects (Functors)",
-      "explanation": "ב-STL, algorithms מקבלים <strong>callable</strong> — שיכול להיות function pointer, functor, או lambda. Functor הוא עדיף כי יכול לשמור state.<br><br>ה-STL מספקת גם <strong>functional adapters</strong> מוכנים: <code>greater&lt;T&gt;</code>, <code>less&lt;T&gt;</code>, <code>negate&lt;T&gt;</code>, <code>bind</code>, <code>not1</code>.<br><br>ב-C++11, <code>std::function</code> מאפשר לאחסן כל callable (function pointer, functor, lambda) בmשתנה.",
-      "code": "// ── דוגמה 1: custom comparator functor ───────────────────\nstruct DescOrder {\n    bool operator()(int a, int b) const {\n        return a > b; // descending\n    }\n};\n\nstruct ByLastChar {\n    bool operator()(const string& a, const string& b) const {\n        return a.back() < b.back();\n    }\n};\n\nint main() {\n    vector<int> v = {3,1,4,1,5,9};\n    sort(v.begin(), v.end(), DescOrder());\n    for (int x : v) cout << x << \" \"; // 9 5 4 3 1 1\n\n    vector<string> words = {\"hello\",\"world\",\"abc\"};\n    sort(words.begin(), words.end(), ByLastChar());\n    for (auto& w : words) cout << w << \" \";\n}\n\n// ── דוגמה 2: built-in functional objects ─────────────────\n#include <functional>\n\nint main() {\n    vector<int> v = {1,2,3,4,5};\n    sort(v.begin(), v.end(), greater<int>()); // descending\n\n    // negate via transform\n    vector<int> neg(v.size());\n    transform(v.begin(), v.end(), neg.begin(), negate<int>());\n    for (int x : neg) cout << x << \" \"; // -5 -4 -3 -2 -1\n}\n\n// ── דוגמה 3: std::function ───────────────────────────────\nfunction<int(int)> doubler = [](int x) { return x * 2; };\nfunction<int(int)> tripler = [](int x) { return x * 3; };\n\nfunction<int(int)> ops[] = {doubler, tripler};\nfor (auto& op : ops)\n    cout << op(5) << \" \"; // 10 15",
+      "id": "10.2",
+      "title": "transform, accumulate, count_if — עיבוד נתונים",
+      "explanation": "<strong>transform()</strong> הוא כמו <code>map()</code> בשפות אחרות — הוא מחיל פונקציה על כל אלמנט ב-container ומעתיק את התוצאה ל-container חדש. חשבו על זה כ\"מרתיח כל אלמנט\". הוא לא משנה את המקור (אלא אם כן הפלט הוא אותו container).<br><br><strong>accumulate()</strong> נמצא ב-<code>#include &lt;numeric&gt;</code> (לא algorithm!). הוא מחשב ערך מצטבר על כל האלמנטים — בדומה ל-reduce() בשפות אחרות. הפרמטר השלישי הוא ערך ההתחלה. לחיבור מספרים הוא מתחיל מ-0, לכפל — מ-1.<br><br><strong>count_if()</strong> סופר כמה אלמנטים עונים לתנאי. הוא מקבל predicate — פונקציה שמחזירה bool. זה שימושי מאוד לסטטיסטיקות על נתונים.<br><br><strong>⚠ שגיאה נפוצה:</strong> accumulate() מתחיל מ-0 כברירת מחדל — אם רוצים מכפלה, <strong>חייבים</strong> להעביר 1 כערך התחלתי, לא 0 (כפל ב-0 יתן תמיד 0)!<br><br><strong>⚠ שגיאה נפוצה:</strong> transform() ל-container חדש דורש שה-container הנ\"ל כבר יהיה בגודל מתאים. שכחה לאתחל את הגודל (<code>vector&lt;int&gt; result(v.size())</code>) תגרום ל-UB.",
+      "code": "// ━━ דוגמה 1: transform — הכפלת כל אלמנט ━━━━━━━━━━━━━━━━\n#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5};\n    vector<int> doubled(v.size()); // חייבים לאתחל גודל!\n\n    transform(v.begin(), v.end(), doubled.begin(),\n              [](int x) { return x * 2; });\n    // doubled = {2, 4, 6, 8, 10}\n    for (int x : doubled) cout << x << \" \";\n    return 0;\n}\n\n// ━━ דוגמה 2: transform — in-place (שינוי אותו vector) ━━━━\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5};\n    transform(v.begin(), v.end(), v.begin(), // פלט = מקור!\n              [](int x) { return x * x; }); // ריבועים\n    for (int x : v) cout << x << \" \"; // 1 4 9 16 25\n    return 0;\n}\n\n// ━━ דוגמה 3: accumulate — סכום ומכפלה ━━━━━━━━━━━━━━━━━━━\n#include <numeric> // חייבים לכלול!\n\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5};\n\n    int sum = accumulate(v.begin(), v.end(), 0); // 0+1+2+3+4+5\n    cout << \"Sum: \" << sum; // 15\n\n    int product = accumulate(v.begin(), v.end(), 1, // 1*1*2*3*4*5\n                             [](int acc, int x) { return acc * x; });\n    cout << \"\\nProduct: \" << product; // 120\n\n    // accumulate על strings — חיבור מחרוזות\n    vector<string> words = {\"Hello\", \" \", \"World\", \"!\"};\n    string sentence = accumulate(words.begin(), words.end(), string(\"\"));\n    cout << \"\\n\" << sentence; // Hello World!\n    return 0;\n}\n\n// ━━ דוגמה 4: count_if ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};\n\n    int evens = count_if(v.begin(), v.end(),\n                         [](int x) { return x % 2 == 0; });\n    cout << \"Even numbers: \" << evens; // 5\n\n    int bigOnes = count_if(v.begin(), v.end(),\n                           [](int x) { return x > 7; });\n    cout << \"\\nGreater than 7: \" << bigOnes; // 3\n\n    vector<string> names = {\"Alice\", \"Bob\", \"Anna\", \"Charlie\", \"Amy\"};\n    int aNames = count_if(names.begin(), names.end(),\n                          [](const string& s) { return s[0] == 'A'; });\n    cout << \"\\nNames starting with A: \" << aNames; // 3\n    return 0;\n}\n\n// ━━ דוגמה 5: שילוב — pipeline של עיבוד ━━━━━━━━━━━━━━━━━━\nint main() {\n    vector<int> grades = {72, 45, 88, 91, 56, 67, 83, 39, 95, 74};\n\n    // שלב 1: ספור עוברים (>= 60)\n    int passing = count_if(grades.begin(), grades.end(),\n                           [](int g) { return g >= 60; });\n    cout << \"Passing: \" << passing << \"/\" << grades.size() << endl; // 7/10\n\n    // שלב 2: ממוצע\n    double avg = (double)accumulate(grades.begin(), grades.end(), 0) / grades.size();\n    cout << \"Average: \" << avg << endl; // 71.0\n\n    // שלב 3: ציונים כ-percentage strings\n    vector<string> display(grades.size());\n    transform(grades.begin(), grades.end(), display.begin(),\n              [](int g) { return to_string(g) + \"%\"; });\n    for (auto& d : display) cout << d << \" \";\n    // 72% 45% 88% 91% 56% 67% 83% 39% 95% 74%\n    return 0;\n}",
       "quiz": [
         {
-          "question": "מה צריך functor שמשמש כ-comparator?",
-          "options": ["להיות function", "לממש operator()(T a, T b) שמחזיר bool", "לרשת מ-Comparator", "להיות static"],
+          "question": "מאיזה header נמצא accumulate()?",
+          "options": ["<algorithm>", "<numeric>", "<functional>", "<utility>"],
           "correct": 1
         },
         {
-          "question": "מה greater<int>() עושה כש-comparator?",
-          "options": ["ממיין ascending", "ממיין descending (a > b)", "מסנן ערכים גדולים", "מוחק כפולים"],
+          "question": "מה יחזיר: accumulate({1,2,3,4,5}.begin(), end, 0)?",
+          "options": ["0", "15", "120", "5"],
           "correct": 1
         },
         {
-          "question": "std::function<int(int)> f — מה ניתן לאחסן ב-f?",
-          "options": ["רק lambda", "רק function pointer", "כל callable: lambda, functor, function pointer", "רק member function"],
+          "question": "למה transform() ל-container חדש דורש vector<int> result(v.size()) מראש?",
+          "options": ["זו סתם קונבנציה", "transform() לא מוסיף אלמנטים — הוא כותב לאינדקסים קיימים, אחרת UB", "בגלל ביצועים", "כי C++ דורש זאת תמיד"],
+          "correct": 1
+        },
+        {
+          "question": "מה יקרה? accumulate({2,3,4}, begin, end, 0, [](int a, int b){return a*b;})",
+          "options": ["24", "9", "0", "6"],
+          "correct": 2
+        },
+        {
+          "question": "count_if מחזיר:",
+          "options": ["bool", "iterator לאלמנט הראשון", "מספר שלם של אלמנטים שעונים לתנאי", "vector של כל האלמנטים"],
           "correct": 2
         }
       ],
-      "exercise": {
-        "prompt": "כתוב functor LongerFirst שממיין strings לפי אורך (ארוך יותר קודם). כתוב גם functor MultipleOf(n) שמסנן מספרים שמחלקים ב-n. השתמש בהם עם sort ו-count_if.",
-        "solution": "struct LongerFirst {\n    bool operator()(const string& a, const string& b) const {\n        return a.size() > b.size();\n    }\n};\n\nstruct MultipleOf {\n    int n;\n    MultipleOf(int n) : n(n) {}\n    bool operator()(int x) const { return x % n == 0; }\n};\n\nint main() {\n    vector<string> v = {\"hi\",\"hello\",\"hey\",\"howdy\",\"yo\"};\n    sort(v.begin(), v.end(), LongerFirst());\n    for (auto& s : v) cout << s << \" \"; // hello howdy hey hi yo\n\n    vector<int> nums = {1,2,3,4,5,6,7,8,9,10};\n    int threes = count_if(nums.begin(), nums.end(), MultipleOf(3));\n    cout << \"Multiples of 3: \" << threes; // 3 (3,6,9)\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "תרגיל פשוט: קבל vector<int> = {1,2,3,4,5,6,7,8,9,10}. (1) השתמש ב-count_if לספור מספרים זוגיים. (2) השתמש ב-accumulate לחשב את הסכום. (3) השתמש ב-transform ליצור vector חדש עם ריבועי המספרים.",
+          "solution": "#include <vector>\n#include <algorithm>\n#include <numeric>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<int> v = {1,2,3,4,5,6,7,8,9,10};\n\n    // (1) count_if — זוגיים\n    int evens = count_if(v.begin(), v.end(), [](int x){ return x%2==0; });\n    cout << \"Even count: \" << evens << endl; // 5\n\n    // (2) accumulate — סכום\n    int sum = accumulate(v.begin(), v.end(), 0);\n    cout << \"Sum: \" << sum << endl; // 55\n\n    // (3) transform — ריבועים\n    vector<int> squares(v.size());\n    transform(v.begin(), v.end(), squares.begin(), [](int x){ return x*x; });\n    for (int x : squares) cout << x << \" \";\n    // 1 4 9 16 25 36 49 64 81 100\n    return 0;\n}"
+        },
+        {
+          "prompt": "תרגיל בינוני: קבל vector<string> = {\"hello\", \"world\", \"cpp\", \"is\", \"great\"}. (1) השתמש ב-transform להמיר כל string ל-uppercase. (2) השתמש ב-count_if לספור מילים עם יותר מ-4 תווים. (3) השתמש ב-accumulate לחשב את סך כל אורכי המחרוזות.",
+          "solution": "#include <vector>\n#include <algorithm>\n#include <numeric>\n#include <cctype>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<string> words = {\"hello\", \"world\", \"cpp\", \"is\", \"great\"};\n\n    // (1) transform — uppercase\n    vector<string> upper(words.size());\n    transform(words.begin(), words.end(), upper.begin(), [](string s) {\n        for (char& c : s) c = toupper(c);\n        return s;\n    });\n    for (auto& w : upper) cout << w << \" \";\n    // HELLO WORLD CPP IS GREAT\n    cout << endl;\n\n    // (2) count_if — מילים ארוכות\n    int longWords = count_if(words.begin(), words.end(),\n                             [](const string& s){ return s.size() > 4; });\n    cout << \"Long words (>4): \" << longWords << endl; // 3 (hello, world, great)\n\n    // (3) accumulate — סך אורכים\n    int totalLen = accumulate(words.begin(), words.end(), 0,\n                              [](int acc, const string& s){ return acc + s.size(); });\n    cout << \"Total length: \" << totalLen << endl; // 21\n    return 0;\n}"
+        },
+        {
+          "prompt": "אתגר: כתוב פונקציה normalizeGrades() שמקבלת vector<double> של ציונים (0-100) ומחזירה vector<double> מנורמל (0-1) לפי הנוסחה: (grade - min) / (max - min). השתמש ב-transform, min_element, max_element. בדוק עם ציונים {55.0, 72.0, 88.0, 45.0, 95.0}.",
+          "solution": "#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nvector<double> normalizeGrades(const vector<double>& grades) {\n    if (grades.empty()) return {};\n    double minG = *min_element(grades.begin(), grades.end());\n    double maxG = *max_element(grades.begin(), grades.end());\n    if (maxG == minG) return vector<double>(grades.size(), 0.0);\n\n    vector<double> normalized(grades.size());\n    transform(grades.begin(), grades.end(), normalized.begin(),\n              [minG, maxG](double g) {\n                  return (g - minG) / (maxG - minG);\n              });\n    return normalized;\n}\n\nint main() {\n    vector<double> grades = {55.0, 72.0, 88.0, 45.0, 95.0};\n    auto norm = normalizeGrades(grades);\n    cout << \"Normalized grades:\\n\";\n    for (double n : norm)\n        cout << n << \"\\n\";\n    // 0.2, 0.54, 0.86, 0.0, 1.0\n    return 0;\n}"
+        }
+      ]
+    },
+    {
+      "id": "10.3",
+      "title": "for_each, remove_if, ו-erase-remove idiom",
+      "explanation": "<strong>for_each()</strong> מבצע פעולה על כל אלמנט בטווח. הוא דומה ל-range-based for loop אבל עובד עם lambda ויכול לקבל functors. ההבדל המרכזי: for_each לא יכול לשנות את האלמנטים ישירות אלא אם כן לוכדים by reference.<br><br><strong>remove_if()</strong> הוא בעל טעות הבנה הכי נפוצה ב-STL. הוא לא מוחק אלמנטים! הוא <em>מזיז</em> את האלמנטים שצריך להישאר לתחילת ה-container ומחזיר iterator ל\"קצה הלוגי החדש\". כדי למחוק בפועל, חייבים לקרוא ל-<code>erase()</code> על ה-range שמוחזר. זה נקרא <strong>erase-remove idiom</strong>.<br><br>חשבו על remove_if כך: הוא מסדר מחדש את המדף בחנות — מוציא מהמדף את מה שלא צריך ומשאיר מקום ריק בסוף. <code>erase()</code> הוא מי שמצמצם את המדף בסוף.<br><br><strong>⚠ שגיאה נפוצה:</strong> קוראים ל-remove_if בלי erase ומופתעים שהאלמנטים עדיין שם! remove_if לבד <strong>לא</strong> מוחק כלום מה-vector.<br><br><strong>⚠ שגיאה נפוצה:</strong> מנסים להשתמש ב-remove_if על map או set — הם לא תומכים בכך! עבור map/set, צריך לחזר ולמחוק ידנית.",
+      "code": "// ━━ דוגמה 1: for_each — הדפסת אלמנטים ━━━━━━━━━━━━━━━━━━\n#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5};\n\n    // for_each — קריאה בלבד\n    for_each(v.begin(), v.end(), [](int x) {\n        cout << x << \" \";\n    }); // 1 2 3 4 5\n    cout << endl;\n\n    // for_each — שינוי בplace (צריך &)\n    for_each(v.begin(), v.end(), [](int& x) {\n        x *= 2;\n    });\n    for (int x : v) cout << x << \" \"; // 2 4 6 8 10\n    return 0;\n}\n\n// ━━ דוגמה 2: remove_if לבד — לא מוחק! ━━━━━━━━━━━━━━━━━━\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5, 6, 7, 8};\n\n    // remove_if מחזיר iterator לסוף הלוגי החדש\n    auto newEnd = remove_if(v.begin(), v.end(),\n                            [](int x) { return x % 2 != 0; }); // מסיר אי-זוגיים\n\n    // V עדיין אותו גודל! רק הסדר השתנה:\n    cout << \"Size still: \" << v.size() << endl; // 8\n    // {2, 4, 6, 8, ?, ?, ?, ?} — הSuffix לא מוגדר\n\n    // כדי למחוק בפועל:\n    v.erase(newEnd, v.end());\n    cout << \"Size now: \" << v.size() << endl; // 4\n    for (int x : v) cout << x << \" \"; // 2 4 6 8\n    return 0;\n}\n\n// ━━ דוגמה 3: erase-remove idiom — ב-one line ━━━━━━━━━━━━━\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};\n\n    // הניסוח הנפוץ ביותר — בשורה אחת:\n    v.erase(remove_if(v.begin(), v.end(),\n                      [](int x) { return x % 2 != 0; }),\n            v.end());\n    // v = {2, 4, 6, 8, 10}\n    for (int x : v) cout << x << \" \";\n    return 0;\n}\n\n// ━━ דוגמה 4: מחיקת strings לפי תנאי ━━━━━━━━━━━━━━━━━━━━━\nint main() {\n    vector<string> names = {\"Alice\", \"Bo\", \"Charlie\", \"Di\", \"Eve\"};\n\n    // מחק שמות קצרים מ-4 תווים\n    names.erase(\n        remove_if(names.begin(), names.end(),\n                  [](const string& s) { return s.size() < 4; }),\n        names.end());\n\n    for (auto& n : names) cout << n << \" \"; // Alice Charlie Eve\n    return 0;\n}\n\n// ━━ דוגמה 5: for_each עם capture — מצבר חיצוני ━━━━━━━━━━\nint main() {\n    vector<int> v = {3, 1, 4, 1, 5, 9, 2, 6, 5};\n    int sumOfOdds = 0;\n\n    for_each(v.begin(), v.end(), [&sumOfOdds](int x) {\n        if (x % 2 != 0) sumOfOdds += x; // capture by reference!\n    });\n    cout << \"Sum of odd numbers: \" << sumOfOdds; // 3+1+1+5+9+5 = 24\n    return 0;\n}",
+      "quiz": [
+        {
+          "question": "מה remove_if() עושה בפועל?",
+          "options": ["מוחק אלמנטים מה-vector ומקטין אותו", "מזיז אלמנטים שעומדים בתנאי לסוף ומחזיר iterator לסוף הלוגי החדש", "מחזיר vector חדש בלי האלמנטים", "מסמן אלמנטים למחיקה"],
+          "correct": 1
+        },
+        {
+          "question": "מה הפלט? vector<int> v={1,2,3,4}; remove_if(v.begin(),v.end(),[](int x){return x%2==0;}); cout<<v.size();",
+          "options": ["2", "4", "0", "שגיאת קומפיילציה"],
+          "correct": 1
+        },
+        {
+          "question": "מה ה-erase-remove idiom?",
+          "options": ["קריאה ל-erase() בלבד", "קריאה ל-remove_if() שמחזיר iterator, ואז erase() על [iterator, end())", "שני עוברים נפרדים — אחד לremove ואחד לerase", "רק ב-C++17"],
+          "correct": 1
+        },
+        {
+          "question": "מה ההבדל בין for_each ל-range-based for?",
+          "options": ["אין הבדל", "for_each מהיר יותר", "for_each מקבל callable ועובד עם כל range/iterator, range-for קורא ישירות על container", "range-for לא יכול לשנות אלמנטים"],
+          "correct": 2
+        },
+        {
+          "question": "כדי לשנות אלמנטים ב-for_each, ה-lambda צריך לקבל:",
+          "options": ["int x (by value)", "int& x (by reference)", "const int& x", "int* x"],
+          "correct": 1
+        }
+      ],
+      "exercise": [
+        {
+          "prompt": "תרגיל פשוט: קבל vector<int> = {1,2,3,4,5,6,7,8,9,10}. (1) השתמש ב-for_each להדפיס כל אלמנט עם רווח. (2) השתמש ב-remove_if + erase למחוק כל מספרים גדולים מ-5. (3) השתמש ב-for_each שוב להדפיס.",
+          "solution": "#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<int> v = {1,2,3,4,5,6,7,8,9,10};\n\n    // (1) for_each — הדפסה\n    for_each(v.begin(), v.end(), [](int x){ cout << x << \" \"; });\n    // 1 2 3 4 5 6 7 8 9 10\n    cout << endl;\n\n    // (2) מחיקת > 5\n    v.erase(remove_if(v.begin(), v.end(), [](int x){ return x > 5; }), v.end());\n\n    // (3) הדפסה אחרי מחיקה\n    for_each(v.begin(), v.end(), [](int x){ cout << x << \" \"; });\n    // 1 2 3 4 5\n    return 0;\n}"
+        },
+        {
+          "prompt": "תרגיל בינוני: קבל vector<string> עם מילים. (1) מחק כל מילה שמתחילה ב-'z' או 'Z'. (2) השתמש ב-for_each לבנות map<string,int> של אורך כל מילה. (3) הדפס את ה-map.",
+          "solution": "#include <vector>\n#include <algorithm>\n#include <map>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    vector<string> words = {\"apple\", \"zebra\", \"banana\", \"zoo\", \"cherry\", \"Zest\"};\n\n    // (1) מחק מילים שמתחילות ב-z/Z\n    words.erase(\n        remove_if(words.begin(), words.end(),\n                  [](const string& s){ return !s.empty() && (s[0]=='z' || s[0]=='Z'); }),\n        words.end());\n\n    // (2) בנה map של אורכים\n    map<string,int> lengths;\n    for_each(words.begin(), words.end(), [&lengths](const string& s){\n        lengths[s] = s.size();\n    });\n\n    // (3) הדפסה\n    for (auto& [word, len] : lengths)\n        cout << word << \": \" << len << endl;\n    // apple: 5, banana: 6, cherry: 6\n    return 0;\n}"
+        },
+        {
+          "prompt": "אתגר: ממש פונקציה partition_and_process() שמקבלת vector<int>. (1) השתמש ב-stable_partition() להפריד זוגיים ואי-זוגיים (בלי שינוי סדר יחסי). (2) הדפס כל חלק בנפרד. (3) השתמש ב-for_each על כל חלק לחשב את הסכום.",
+          "solution": "#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nvoid partition_and_process(vector<int> v) {\n    // stable_partition: זוגיים קודם, שמור סדר יחסי\n    auto midIt = stable_partition(v.begin(), v.end(),\n                                  [](int x){ return x % 2 == 0; });\n\n    int evenSum = 0, oddSum = 0;\n\n    cout << \"Evens: \";\n    for_each(v.begin(), midIt, [&evenSum](int x){\n        cout << x << \" \";\n        evenSum += x;\n    });\n    cout << \"(sum=\" << evenSum << \")\" << endl;\n\n    cout << \"Odds: \";\n    for_each(midIt, v.end(), [&oddSum](int x){\n        cout << x << \" \";\n        oddSum += x;\n    });\n    cout << \"(sum=\" << oddSum << \")\" << endl;\n}\n\nint main() {\n    partition_and_process({5, 2, 8, 1, 4, 7, 6, 3});\n    // Evens: 2 8 4 6 (sum=20)\n    // Odds: 5 1 7 3 (sum=16)\n    return 0;\n}"
+        }
+      ]
+    },
+    {
+      "id": "10.4",
+      "title": "Lambda Expressions — עומק",
+      "explanation": "<strong>Lambda expression</strong> היא פונקציה אנונימית (ללא שם) שאפשר להגדיר ישירות במקום שצריך אותה. חשבו עליה כ\"פונקציה חד-פעמית\" שכותבים on-the-spot. הסינטקס: <code>[capture](parameters) -&gt; return_type { body }</code>.<br><br>ה-<strong>capture list</strong> מגדירה לאילו משתנים חיצוניים ה-lambda יכולה לגשת:<ul><li><code>[]</code> — לא לוכד שום דבר</li><li><code>[=]</code> — לוכד הכל by value (עותק)</li><li><code>[&amp;]</code> — לוכד הכל by reference (גישה ישירה)</li><li><code>[x]</code> — לוכד רק את x by value</li><li><code>[&amp;x]</code> — לוכד רק את x by reference</li><li><code>[x, &amp;y]</code> — x by value, y by reference</li></ul><br>Lambda הומצאה בC++11 ושיפרה בC++14. היא מאוד שימושית עם STL algorithms כי אפשר לכתוב את ה-predicate ישירות בלי להגדיר פונקציה נפרדת.<br><br><strong>⚠ שגיאה נפוצה:</strong> capture by reference למשתנה שיוצא מה-scope לפני שה-lambda נקראת — גורם ל-dangling reference (crash או UB). תמיד בדקו שמשתנה ה-capture חי כל עוד ה-lambda עלולה להיקרא.<br><br><strong>⚠ שגיאה נפוצה:</strong> capture by value ומנסים לשנות את הערך — לא עובד בלי <code>mutable</code>! הוסיפו <code>mutable</code> לאחר ה-parameter list.",
+      "code": "// ━━ דוגמה 1: lambda בסיסי — ללא capture ━━━━━━━━━━━━━━━━\n#include <iostream>\nusing namespace std;\n\nint main() {\n    // lambda פשוט\n    auto add = [](int a, int b) { return a + b; };\n    cout << add(3, 4); // 7\n\n    // lambda עם return type מפורש\n    auto divide = [](double a, double b) -> double {\n        return a / b;\n    };\n    cout << divide(10.0, 3.0); // 3.333...\n    return 0;\n}\n\n// ━━ דוגמה 2: capture by value ━━━━━━━━━━━━━━━━━━━━━━━━━━━\nint main() {\n    int threshold = 5;\n    vector<int> v = {1, 3, 7, 2, 8, 4, 9};\n\n    // threshold נלכד by value — עותק!\n    auto isAbove = [threshold](int x) { return x > threshold; };\n    int count = count_if(v.begin(), v.end(), isAbove);\n    cout << count; // 3 (7, 8, 9)\n\n    threshold = 100; // שינוי לא משפיע על ה-lambda!\n    count = count_if(v.begin(), v.end(), isAbove);\n    cout << count; // עדיין 3 — עותק עצמאי\n    return 0;\n}\n\n// ━━ דוגמה 3: capture by reference ━━━━━━━━━━━━━━━━━━━━━━━\nint main() {\n    int sum = 0;\n    vector<int> v = {1, 2, 3, 4, 5};\n\n    // sum נלכד by reference — גישה לאותו משתנה!\n    for_each(v.begin(), v.end(), [&sum](int x) { sum += x; });\n    cout << sum; // 15 — שונה!\n    return 0;\n}\n\n// ━━ דוגמה 4: mutable lambda ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nint main() {\n    int counter = 0;\n\n    // בלי mutable — לא ניתן לשנות captured-by-value\n    // auto bad = [counter]() { counter++; }; // ERROR!\n\n    // עם mutable — מותר לשנות עותק מקומי\n    auto inc = [counter]() mutable -> int {\n        return ++counter; // משנה עותק מקומי\n    };\n    cout << inc() << inc() << inc(); // 1 2 3\n    cout << counter; // 0 — המקור לא השתנה!\n    return 0;\n}\n\n// ━━ דוגמה 5: generic lambda (C++14) ━━━━━━━━━━━━━━━━━━━━━\nint main() {\n    // auto כ-parameter type — עובד עם כל טיפוס\n    auto printAndDouble = [](auto x) {\n        cout << \"Value: \" << x << \", Doubled: \" << (x * 2) << endl;\n    };\n    printAndDouble(5);     // Value: 5, Doubled: 10\n    printAndDouble(3.14);  // Value: 3.14, Doubled: 6.28\n    printAndDouble('A');   // Value: A, Doubled: ...\n    return 0;\n}",
+      "quiz": [
+        {
+          "question": "מה [&] ב-capture list?",
+          "options": ["לוכד הכל by value", "לוכד הכל by reference", "לוכד שום דבר", "לוכד רק משתנים מסוג reference"],
+          "correct": 1
+        },
+        {
+          "question": "מה הבעיה כאן? int x=5; auto f=[&x](){return x;}; x=10; // לאחר זמן: f() על stack שהשתנה",
+          "options": ["אין בעיה", "x נלכד by value — לא יראה שינויים", "אם x יצא מה-scope, f() יגרום ל-dangling reference", "שגיאת קומפיילציה"],
+          "correct": 2
+        },
+        {
+          "question": "מה מאפשר מילת המפתח mutable ב-lambda?",
+          "options": ["לשנות משתנים חיצוניים", "לשנות את העותק המקומי של משתנים שנלכדו by value", "להפוך ל-reference capture", "לאפשר recursive lambda"],
+          "correct": 1
+        },
+        {
+          "question": "auto f = [](auto x, auto y) { return x+y; }; — זה נקרא:",
+          "options": ["template lambda", "generic lambda (C++14)", "variadic lambda", "polymorphic lambda"],
+          "correct": 1
+        },
+        {
+          "question": "מה יקרה? int n=3; auto f=[n](int x){return x>n;}; n=10; cout<<f(5);",
+          "options": ["0 (false — כי n=10 עכשיו)", "1 (true — כי n=3 נלכד by value)", "שגיאת קומפיילציה", "UB"],
+          "correct": 1
+        }
+      ],
+      "exercise": [
+        {
+          "prompt": "תרגיל פשוט: כתוב lambda שמקבל int ומחזיר את הריבוע שלו. כתוב lambda שמקבל string ומחזיר אותה ב-uppercase. השתמש ב-transform עם שניהם.",
+          "solution": "#include <vector>\n#include <algorithm>\n#include <cctype>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    // lambda ריבוע\n    auto square = [](int x) { return x * x; };\n    vector<int> nums = {1, 2, 3, 4, 5};\n    vector<int> squares(nums.size());\n    transform(nums.begin(), nums.end(), squares.begin(), square);\n    for (int x : squares) cout << x << \" \"; // 1 4 9 16 25\n    cout << endl;\n\n    // lambda uppercase\n    auto toUpper = [](string s) {\n        for (char& c : s) c = toupper(c);\n        return s;\n    };\n    vector<string> words = {\"hello\", \"world\", \"cpp\"};\n    vector<string> upperWords(words.size());\n    transform(words.begin(), words.end(), upperWords.begin(), toUpper);\n    for (auto& w : upperWords) cout << w << \" \"; // HELLO WORLD CPP\n    return 0;\n}"
+        },
+        {
+          "prompt": "תרגיל בינוני: כתוב פונקציה applyFilter() שמקבלת vector<int> ו-predicate (std::function<bool(int)>) ומחזירה vector חדש עם האלמנטים שעוברים. קרא לה עם 3 lambdas שונים.",
+          "solution": "#include <vector>\n#include <functional>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nvector<int> applyFilter(const vector<int>& v, function<bool(int)> predicate) {\n    vector<int> result;\n    for (int x : v)\n        if (predicate(x)) result.push_back(x);\n    return result;\n}\n\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};\n\n    auto evens = applyFilter(v, [](int x){ return x % 2 == 0; });\n    for (int x : evens) cout << x << \" \"; // 2 4 6 8 10\n    cout << endl;\n\n    int limit = 6;\n    auto belowLimit = applyFilter(v, [limit](int x){ return x < limit; });\n    for (int x : belowLimit) cout << x << \" \"; // 1 2 3 4 5\n    cout << endl;\n\n    auto bigSquares = applyFilter(v, [](int x){ return x * x > 50; });\n    for (int x : bigSquares) cout << x << \" \"; // 8 9 10\n    return 0;\n}"
+        },
+        {
+          "prompt": "אתגר: ממש מנגנון pipeline פשוט. כתוב פונקציה pipeline() שמקבלת vector<int> ו-vector<function<vector<int>(vector<int>)>> (רשימת transformations). כל transformation מקבל vector ומחזיר vector. החל אותן בסדר. בדוק עם: filter evens, double, sort descending.",
+          "solution": "#include <vector>\n#include <functional>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nvector<int> pipeline(vector<int> data,\n                     vector<function<vector<int>(vector<int>)>> steps) {\n    for (auto& step : steps)\n        data = step(data);\n    return data;\n}\n\nint main() {\n    vector<int> input = {5, 2, 8, 1, 4, 7, 6, 3, 10, 9};\n\n    // שלב 1: סינון זוגיים\n    auto filterEvens = [](vector<int> v) {\n        v.erase(remove_if(v.begin(), v.end(), [](int x){ return x%2!=0; }), v.end());\n        return v;\n    };\n\n    // שלב 2: הכפלה\n    auto doubleAll = [](vector<int> v) {\n        transform(v.begin(), v.end(), v.begin(), [](int x){ return x*2; });\n        return v;\n    };\n\n    // שלב 3: מיון יורד\n    auto sortDesc = [](vector<int> v) {\n        sort(v.begin(), v.end(), greater<int>());\n        return v;\n    };\n\n    auto result = pipeline(input, {filterEvens, doubleAll, sortDesc});\n    for (int x : result) cout << x << \" \";\n    // 2 4 6 8 10 -> 4 8 12 16 20 -> sorted desc: 20 16 12 8 4\n    return 0;\n}"
+        }
+      ]
+    },
+    {
+      "id": "10.5",
+      "title": "Function Objects (Functors) ו-std::function",
+      "explanation": "<strong>Functor</strong> הוא class שמממש את ה-<code>operator()</code> — כלומר, אפשר לקרוא לאובייקט שלו כאילו הוא פונקציה. חשבו עליו כ\"פונקציה עם זיכרון\" — הוא יכול לשמור state בין קריאות, בניגוד ל-lambda פשוט.<br><br>ה-STL מספקת functors מוכנים: <code>greater&lt;T&gt;</code>, <code>less&lt;T&gt;</code>, <code>plus&lt;T&gt;</code>, <code>multiplies&lt;T&gt;</code>, <code>negate&lt;T&gt;</code> — אלו נמצאים ב-<code>#include &lt;functional&gt;</code>.<br><br><strong>std::function</strong> הוא type-erased wrapper שיכול להחזיק כל callable — function pointer, lambda, functor. זה מאפשר לאחסן callables במשתנים, להעביר אותם לפונקציות, ולשמור אותם ב-container.<br><br>מתי להשתמש ב-functor לעומת lambda?<ul><li><strong>Lambda</strong> — כשהlוגיקה פשוטה ו-one-time</li><li><strong>Functor</strong> — כשצריך state, כשרוצים שם נהיר, או כשמשתמשים פעמים רבות</li></ul><br><strong>⚠ שגיאה נפוצה:</strong> מנסים לשמור lambda ב-auto ואז להכניס אותה ל-vector — lambdas לא ניתנות להשמה אחת לשנייה. כדי לאחסן callables שונים ב-container, השתמשו ב-<code>std::function</code>.",
+      "code": "// ━━ דוגמה 1: functor פשוט ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n#include <iostream>\n#include <functional>\nusing namespace std;\n\nstruct Multiplier {\n    int factor;\n    Multiplier(int f) : factor(f) {}\n    int operator()(int x) const { return x * factor; }\n};\n\nint main() {\n    Multiplier triple(3);\n    Multiplier double2(2);\n    cout << triple(5);  // 15\n    cout << double2(7); // 14\n\n    vector<int> v = {1, 2, 3, 4, 5};\n    transform(v.begin(), v.end(), v.begin(), Multiplier(10));\n    for (int x : v) cout << x << \" \"; // 10 20 30 40 50\n    return 0;\n}\n\n// ━━ דוגמה 2: built-in functors מה-STL ━━━━━━━━━━━━━━━━━━━\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5};\n\n    sort(v.begin(), v.end(), greater<int>()); // יורד\n    for (int x : v) cout << x << \" \"; // 5 4 3 2 1\n\n    // negate — שלילה\n    transform(v.begin(), v.end(), v.begin(), negate<int>());\n    for (int x : v) cout << x << \" \"; // -5 -4 -3 -2 -1\n\n    // plus — חיבור שני vectors\n    vector<int> a = {1, 2, 3};\n    vector<int> b = {10, 20, 30};\n    vector<int> c(3);\n    transform(a.begin(), a.end(), b.begin(), c.begin(), plus<int>());\n    for (int x : c) cout << x << \" \"; // 11 22 33\n    return 0;\n}\n\n// ━━ דוגמה 3: std::function ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\nint main() {\n    // std::function מחזיק כל callable עם signature זהה\n    function<int(int)> f1 = [](int x) { return x * 2; };   // lambda\n    function<int(int)> f2 = Multiplier(3);                  // functor\n\n    // אפשר לאחסן ב-vector!\n    vector<function<int(int)>> transforms = {\n        [](int x) { return x + 1; },\n        [](int x) { return x * 2; },\n        [](int x) { return x * x; }\n    };\n\n    int val = 3;\n    for (auto& f : transforms)\n        cout << f(val) << \" \"; // 4 6 9\n    return 0;\n}\n\n// ━━ דוגמה 4: functor עם state — counter ━━━━━━━━━━━━━━━━━━\nstruct CountCalls {\n    mutable int count = 0;\n    void operator()(int x) const {\n        count++;\n        cout << \"Call #\" << count << \": \" << x << endl;\n    }\n};\n\nint main() {\n    vector<int> v = {10, 20, 30};\n    CountCalls cc;\n    for_each(v.begin(), v.end(), cc); // אבל cc מועבר by value!\n    // לקבל state — צריך להחזיר:\n    cc = for_each(v.begin(), v.end(), CountCalls{});\n    cout << \"Total calls: \" << cc.count; // 3\n    return 0;\n}",
+      "quiz": [
+        {
+          "question": "מה functor?",
+          "options": ["פונקציה רגילה", "class שמממש operator() ואפשר לקרוא לו כמו פונקציה", "pointer לפונקציה", "alias לfuncion"],
+          "correct": 1
+        },
+        {
+          "question": "מה היתרון של functor על lambda?",
+          "options": ["פונקטורים מהירים יותר תמיד", "פונקטורים יכולים לשמור state בין קריאות ויש להם שם נהיר", "lambda לא יכולה לשמור state", "אין יתרון"],
+          "correct": 1
+        },
+        {
+          "question": "std::function<int(double, string)> f — מה signature ה-callable שf יכול להחזיק?",
+          "options": ["מחזיר double, מקבל int ו-string", "מחזיר int, מקבל double ו-string", "מחזיר string, מקבל int", "כל callable"],
+          "correct": 1
+        },
+        {
+          "question": "מדוע לא ניתן לאחסן lambdas שונות ב-vector<auto>?",
+          "options": ["auto לא עובד עם vector", "כל lambda היא טיפוס שונה ייחודי — auto לא יכול לאחד אותן, צריך std::function", "vector לא תומך בcallables", "זה עובד מ-C++20"],
+          "correct": 1
+        },
+        {
+          "question": "מה greater<int>() עושה כ-comparator ב-sort?",
+          "options": ["ממיין ascending", "ממיין descending", "מסנן ערכים גדולים", "מוחק כפולים"],
+          "correct": 1
+        }
+      ],
+      "exercise": [
+        {
+          "prompt": "תרגיל פשוט: כתוב functor RangeCheck שמקבל min ו-max ב-constructor ומממש operator()(int x) המחזיר true אם x בתוך הטווח. השתמש ב-count_if.",
+          "solution": "#include <vector>\n#include <algorithm>\n#include <iostream>\nusing namespace std;\n\nstruct RangeCheck {\n    int minVal, maxVal;\n    RangeCheck(int mn, int mx) : minVal(mn), maxVal(mx) {}\n    bool operator()(int x) const {\n        return x >= minVal && x <= maxVal;\n    }\n};\n\nint main() {\n    vector<int> v = {1, 5, 10, 15, 20, 25, 30};\n    int inRange = count_if(v.begin(), v.end(), RangeCheck(10, 25));\n    cout << \"In range [10,25]: \" << inRange; // 4 (10,15,20,25)\n    return 0;\n}"
+        },
+        {
+          "prompt": "תרגיל בינוני: כתוב מנוע חישוב פשוט. צור map<string, function<double(double,double)>> שמחזיק: add, subtract, multiply, divide. קרא לפעולות לפי שם.",
+          "solution": "#include <map>\n#include <functional>\n#include <string>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    map<string, function<double(double, double)>> ops;\n    ops[\"add\"]      = [](double a, double b){ return a + b; };\n    ops[\"subtract\"] = [](double a, double b){ return a - b; };\n    ops[\"multiply\"] = [](double a, double b){ return a * b; };\n    ops[\"divide\"]   = [](double a, double b){\n        if (b == 0) throw runtime_error(\"Division by zero\");\n        return a / b;\n    };\n\n    vector<tuple<string,double,double>> calculations = {\n        {\"add\", 10, 5},\n        {\"multiply\", 3, 7},\n        {\"divide\", 15, 4}\n    };\n\n    for (auto& [op, a, b] : calculations) {\n        if (ops.count(op))\n            cout << op << \"(\" << a << \",\" << b << \") = \" << ops[op](a,b) << endl;\n    }\n    // add(10,5) = 15\n    // multiply(3,7) = 21\n    // divide(15,4) = 3.75\n    return 0;\n}"
+        },
+        {
+          "prompt": "אתגר: ממש מחלקה EventSystem פשוטה. היא מחזיקה map<string, vector<function<void(int)>>> של handlers. מממשת: subscribe(event, handler), publish(event, value) שקורא לכל handlers. בדוק עם מספר subscribers.",
+          "solution": "#include <map>\n#include <vector>\n#include <functional>\n#include <string>\n#include <iostream>\nusing namespace std;\n\nclass EventSystem {\n    map<string, vector<function<void(int)>>> handlers;\npublic:\n    void subscribe(const string& event, function<void(int)> handler) {\n        handlers[event].push_back(handler);\n    }\n    void publish(const string& event, int value) {\n        if (handlers.count(event)) {\n            for (auto& h : handlers[event])\n                h(value);\n        }\n    }\n};\n\nint main() {\n    EventSystem es;\n    es.subscribe(\"score\", [](int v){ cout << \"Score updated: \" << v << endl; });\n    es.subscribe(\"score\", [](int v){ if (v > 100) cout << \"High score!\" << endl; });\n    es.subscribe(\"lives\", [](int v){ cout << \"Lives left: \" << v << endl; });\n\n    es.publish(\"score\", 150);\n    // Score updated: 150\n    // High score!\n    es.publish(\"lives\", 3);\n    // Lives left: 3\n    return 0;\n}"
+        }
+      ]
     }
   ],
-  "summary": "שבוע 10 מכסה STL: containers (vector, map, set, queue...), iterators כדרך לgenerical traverse, ו-algorithms (sort, find, count_if, transform, remove_if). האלגוריתמים עובדים על [begin,end) ranges. Functors ו-lambdas משמשים כcallables לאלגוריתמים. std::function מאחסן כל callable.",
-  "weekQuiz": [
-    {
-      "question": "vector<int>::iterator vs const_iterator — מה ההבדל?",
-      "options": ["אין הבדל", "const_iterator לא מאפשר שינוי האלמנט", "const_iterator מהיר יותר", "iterator לא ניתן להשמה"],
-      "correct": 1
-    },
-    {
-      "question": "v.erase(remove_if(...), v.end()) — למה צריך erase אחרי remove_if?",
-      "options": ["לא צריך", "remove_if רק מזיז אלמנטים, לא מוחק — erase מצמצם את ה-vector", "remove_if מחזיר חדש vector", "erase מייצר עותק"],
-      "correct": 1
-    },
-    {
-      "question": "מה ה-complexity של sort() ב-STL?",
-      "options": ["O(n)", "O(n log n)", "O(n²)", "O(1)"],
-      "correct": 1
-    }
-  ]
+  "summary": "• STL Algorithms עובדים על ranges [begin, end) ודורשים #include <algorithm>\n• sort() ממיין ב-O(n log n), תומך בcustom comparators\n• find() מחזיר end() אם לא נמצא — תמיד בדקו!\n• transform() מחיל פונקציה על כל אלמנט — צריך container יעד בגודל מתאים\n• accumulate() מחשב ערך מצטבר — נמצא ב-<numeric>\n• count_if() סופר אלמנטים לפי predicate\n• for_each() מבצע פעולה על כל אלמנט — לשינוי, קחו reference (&x)\n• remove_if() לא מוחק! חייבים erase-remove idiom\n• Lambda: [capture](params){ body } — פונקציה אנונימית inline\n• Capture modes: [] ,[=],[&],[x],[&x],[x,&y]\n• mutable lambda מאפשר שינוי captured-by-value\n• Functor = class עם operator() — יכול לשמור state\n• std::function<R(Args)> אוחסן כל callable",
+  "cheatsheet": "#include <algorithm> // sort, find, transform, remove_if, for_each, count_if\n#include <numeric>    // accumulate\n#include <functional> // greater, less, std::function\n\n// SORT\nsort(v.begin(), v.end());                         // ascending\nsort(v.begin(), v.end(), greater<int>());         // descending\nsort(v.begin(), v.end(), [](int a, int b){ return a > b; }); // custom\n\n// FIND\nauto it = find(v.begin(), v.end(), val);\nif (it != v.end()) { /* found */ }\n\n// TRANSFORM\nvector<int> result(v.size());\ntransform(v.begin(), v.end(), result.begin(), [](int x){ return x*2; });\n\n// ACCUMULATE\nint sum = accumulate(v.begin(), v.end(), 0);\nint prod = accumulate(v.begin(), v.end(), 1, [](int a, int b){ return a*b; });\n\n// COUNT_IF\nint n = count_if(v.begin(), v.end(), [](int x){ return x > 0; });\n\n// FOR_EACH\nfor_each(v.begin(), v.end(), [](int& x){ x *= 2; });\n\n// ERASE-REMOVE IDIOM\nv.erase(remove_if(v.begin(), v.end(), [](int x){ return x < 0; }), v.end());\n\n// LAMBDA\nauto f = [captured_var, &ref_var](int x) -> int { return x + captured_var; };\n\n// STD::FUNCTION\nstd::function<int(int)> fn = [](int x){ return x*2; };\nvector<std::function<int(int)>> fns = { fn1, fn2, fn3 };"
 }

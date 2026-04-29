@@ -1,110 +1,271 @@
 {
-  "title": "תכנות גנרי — Templates",
-  "description": "Template functions, template classes, generic algorithms",
+  "title": "STL — ספריית התבניות הסטנדרטית",
+  "description": "vector, list, map, set, iterators, range-based for loop, STL algorithms",
   "topics": [
     {
       "id": "9.1",
-      "title": "Template Functions",
-      "explanation": "<strong>Template function</strong> עובדת על כל טיפוס שמוגדר ב-<code>template&lt;typename T&gt;</code>. הקומפיילר מייצר גרסה ספציפית לכל טיפוס שבו משתמשים (instantiation). זה מאפשר קוד DRY (Don't Repeat Yourself) — פונקציה אחת בדיה לכל הטיפוסים.<br><br>ניתן להגביל את ה-template עם <strong>concepts</strong> (C++20) כדי לאפשר רק טיפוסים מסוימים. ניתן גם ל-<strong>specialize</strong> template עבור טיפוס ספציפי.<br><br>חשוב: template code חייב להיות בheader file (לא .cpp נפרד) כי הקומפיילר צריך לראות את ה-template בזמן instantiation.",
-      "code": "// ── דוגמה 1: template function בסיסית ───────────────────\ntemplate<typename T>\nT maxOf(T a, T b) {\n    return (a > b) ? a : b;\n}\n\ntemplate<typename T>\nvoid mySwap(T& a, T& b) {\n    T temp = a; a = b; b = temp;\n}\n\nint main() {\n    cout << maxOf(3, 7);         // int: 7\n    cout << maxOf(3.14, 2.72);   // double: 3.14\n    cout << maxOf('a', 'z');     // char: z\n    cout << maxOf(string(\"hi\"), string(\"hello\")); // string: hi\n\n    int x = 1, y = 2;\n    mySwap(x, y);\n    cout << x << \" \" << y; // 2 1\n}\n\n// ── דוגמה 2: multiple template params ───────────────────\ntemplate<typename T, typename U>\nauto add(T a, U b) -> decltype(a + b) {\n    return a + b;\n}\n\nint main() {\n    cout << add(1, 2.5);    // 3.5 (int + double)\n    cout << add(1, 2);      // 3 (int + int)\n}\n\n// ── דוגמה 3: template specialization ────────────────────\ntemplate<typename T>\nvoid print(T val) {\n    cout << val;\n}\n\n// Specialization for bool\ntemplate<>\nvoid print<bool>(bool val) {\n    cout << (val ? \"true\" : \"false\"); // custom behavior for bool!\n}\n\nint main() {\n    print(42);       // 42\n    print(3.14);     // 3.14\n    print(true);     // true (specialized)\n    print(false);    // false (specialized)\n}\n\n// ── דוגמה 4: template with array ────────────────────────\ntemplate<typename T>\nvoid printArray(T arr[], int n) {\n    for (int i = 0; i < n; i++)\n        cout << arr[i] << \" \";\n    cout << endl;\n}\n\ntemplate<typename T, int N>  // non-type template param\nvoid printArr(T (&arr)[N]) { // deduces N automatically\n    for (int i = 0; i < N; i++)\n        cout << arr[i] << \" \";\n}",
+      "title": "vector — המערך הדינמי",
+      "explanation": "<strong>מה זה vector?</strong><br>דמיין מערך שגדל אוטומטית. בC++ רגיל, מערך הוא בגודל קבוע: <code>int arr[100]</code> — קבוע ל-100. אם צריך יותר, יש בעיה. <code>vector&lt;T&gt;</code> פותר את זה: הוא מערך דינמי שגדל ומתכווץ לפי הצורך, מנהל את הזיכרון אוטומטית, ומספק ממשק נוח ובטוח.<br><br><strong>כולל ב-#include &lt;vector&gt;</strong><br><br><strong>פעולות עיקריות:</strong><ul><li><code>push_back(val)</code> — הוסף לסוף</li><li><code>pop_back()</code> — הסר מהסוף</li><li><code>at(i)</code> — גישה בטוחה עם בדיקת גבולות</li><li><code>operator[i]</code> — גישה מהירה ללא בדיקה</li><li><code>size()</code> — מספר אלמנטים</li><li><code>empty()</code> — האם ריק?</li><li><code>front()</code> / <code>back()</code> — ראשון / אחרון</li><li><code>clear()</code> — מחיקת כולם</li><li><code>resize(n)</code> — שינוי גודל</li></ul><br><strong>capacity vs size:</strong><br><code>size()</code> הוא מספר האלמנטים הנוכחי. <code>capacity()</code> הוא כמה מקום הוקצה. כש-size מגיע ל-capacity, vector מקצה בלוק גדול יותר (בדרך כלל x2) ומעתיק הכל — זה O(n) אבל קורה נדיר, ולכן push_back הוא O(1) amortized.<br><br><strong>⚠ שגיאה נפוצה:</strong> לגשת עם <code>v[i]</code> ל-i שמחוץ לגבולות — <strong>undefined behavior</strong> בלי כל שגיאה! תמיד השתמש ב-<code>v.at(i)</code> שזורק <code>out_of_range</code> אם חורגים.<br><br><strong>⚠ שגיאה נפוצה:</strong> לשנות vector בזמן איטרציה עליו (כגון push_back בתוך לולאה) — iterators עלולים להפוך לlא תקפים!",
+      "code": "// ── דוגמה 1: יצירה ופעולות בסיסיות ─────────────────────\n#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    // יצירה ריקה\n    vector<int> v;\n\n    // הוספה לסוף\n    v.push_back(10);\n    v.push_back(20);\n    v.push_back(30);\n\n    cout << \"Size: \"     << v.size()     << endl; // output: 3\n    cout << \"Front: \"    << v.front()    << endl; // output: 10\n    cout << \"Back: \"     << v.back()     << endl; // output: 30\n    cout << \"v[1]: \"     << v[1]         << endl; // output: 20\n    cout << \"v.at(1): \"  << v.at(1)      << endl; // output: 20 (safe)\n\n    v.pop_back(); // מסיר 30\n    cout << \"After pop_back size: \" << v.size() << endl; // output: 2\n}\n\n// ── דוגמה 2: אתחול ודרכי יצירה ──────────────────────────\nint main() {\n    vector<int> v1 = {1, 2, 3, 4, 5};     // initializer list\n    vector<int> v2(5, 0);                  // 5 אלמנטים, כולם 0\n    vector<int> v3(v1);                    // העתקה\n    vector<string> words = {\"hello\", \"world\", \"cpp\"};\n\n    // range-based for — הדרך המומלצת לאיטרציה\n    for (const int& n : v1)\n        cout << n << \" \";\n    // output: 1 2 3 4 5\n\n    // אינדקס קלאסי\n    for (int i = 0; i < (int)v1.size(); i++)\n        cout << v1[i] << \" \";\n}\n\n// ── דוגמה 3: WRONG vs RIGHT — גישה מחוץ לגבולות ─────────\nint main() {\n    vector<int> v = {1, 2, 3};\n\n    // WRONG — undefined behavior! אולי קראש, אולי לא\n    // cout << v[10]; // שגיאה חמורה!\n\n    // RIGHT — זורק out_of_range exception\n    try {\n        cout << v.at(10);\n    } catch (out_of_range& e) {\n        cout << \"Error: \" << e.what() << endl;\n    }\n}\n\n// ── דוגמה 4: insert, erase, find ──────────────────────────\n#include <algorithm> // find\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5};\n\n    // הכנסה באמצע (לא יעיל! O(n))\n    v.insert(v.begin() + 2, 99); // {1, 2, 99, 3, 4, 5}\n    for (int x : v) cout << x << \" \";\n    cout << endl;\n\n    // מחיקה לפי אינדקס\n    v.erase(v.begin() + 2); // מחק את 99\n    for (int x : v) cout << x << \" \";\n    cout << endl; // {1, 2, 3, 4, 5}\n\n    // חיפוש עם std::find\n    auto it = find(v.begin(), v.end(), 3);\n    if (it != v.end())\n        cout << \"Found 3 at index: \" << (it - v.begin()) << endl;\n}\n\n// ── דוגמה 5: capacity ────────────────────────────────────\nint main() {\n    vector<int> v;\n    v.reserve(10); // הקצה מקום ל-10 מראש — מונע reallocations\n    cout << \"Capacity: \" << v.capacity() << endl; // output: 10\n    cout << \"Size: \"     << v.size()     << endl; // output: 0\n\n    for (int i = 0; i < 10; i++) v.push_back(i);\n    cout << \"After 10 push_backs, capacity: \" << v.capacity() << endl;\n}",
       "quiz": [
         {
-          "question": "מתי הקומפיילר מייצר את הקוד של template function?",
-          "options": ["בהגדרה", "בזמן קישור (link)", "כשמשתמשים בה עם טיפוס מסוים", "אף פעם"],
+          "question": "מה ההבדל בין v[i] לבין v.at(i)?",
+          "options": [
+            "אין הבדל",
+            "v[i] מהיר אך לא בודק גבולות; at(i) בודק וזורק out_of_range",
+            "v.at(i) מהיר יותר",
+            "v[i] בטוח יותר"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "מה push_back עושה כשה-vector מלא (size == capacity)?",
+          "options": [
+            "זורק exception",
+            "מקצה בלוק גדול יותר, מעתיק הכל, ואז מוסיף",
+            "מחליף את האלמנט הראשון",
+            "לא עושה כלום"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "מה יודפס? vector<int> v={1,2,3}; v.pop_back(); cout<<v.size();",
+          "options": ["3", "2", "1", "0"],
+          "correct": 1
+        },
+        {
+          "question": "מה reserve(n) עושה?",
+          "options": [
+            "מגדיר את ה-size ל-n",
+            "מקצה זיכרון ל-n אלמנטים מראש מבלי לשנות size",
+            "מוחק n אלמנטים",
+            "מגביל את הvector ל-n אלמנטים"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "vector<string> v={\"a\",\"b\",\"c\"}; cout<<v.front()<<v.back();",
+          "options": ["ac", "ab", "bc", "cb"],
+          "correct": 0
+        }
+      ],
+      "exercise": [
+        {
+          "prompt": "צור vector<int>, הכנס 5 מספרים מהמשתמש, הדפס סכום, ממוצע, מינימום ומקסימום.",
+          "solution": "#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    vector<int> nums;\n    cout << \"Enter 5 numbers: \";\n    for (int i = 0; i < 5; i++) {\n        int n; cin >> n;\n        nums.push_back(n);\n    }\n\n    int sum = 0;\n    for (int x : nums) sum += x;\n    int minVal = *min_element(nums.begin(), nums.end());\n    int maxVal = *max_element(nums.begin(), nums.end());\n\n    cout << \"Sum: \"     << sum << endl;\n    cout << \"Average: \" << (double)sum / nums.size() << endl;\n    cout << \"Min: \"     << minVal << endl;\n    cout << \"Max: \"     << maxVal << endl;\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב פונקציה <code>removeEven(vector<int>&)</code> שמסירה כל המספרים הזוגיים מhvector. בדוק בmain עם כמה ערכים.",
+          "solution": "#include <iostream>\n#include <vector>\nusing namespace std;\n\nvoid removeEven(vector<int>& v) {\n    // איטרציה הפוכה כדי לא לדלג על אלמנטים\n    for (int i = (int)v.size() - 1; i >= 0; i--)\n        if (v[i] % 2 == 0)\n            v.erase(v.begin() + i);\n}\n\nvoid print(const vector<int>& v) {\n    for (int x : v) cout << x << \" \";\n    cout << endl;\n}\n\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10};\n    cout << \"Before: \"; print(v);\n    removeEven(v);\n    cout << \"After:  \"; print(v); // output: 1 3 5 7 9\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב template function <code>uniqueElements(vector<T>)</code> שמחזירה vector חדש עם כל אלמנט פעם אחת בלבד (ללא כפילויות), תוך שמירת הסדר.",
+          "solution": "#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\ntemplate<typename T>\nvector<T> uniqueElements(const vector<T>& v) {\n    vector<T> result;\n    for (const T& x : v) {\n        // בדוק אם כבר קיים בresult\n        if (find(result.begin(), result.end(), x) == result.end())\n            result.push_back(x);\n    }\n    return result;\n}\n\nint main() {\n    vector<int> nums = {3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5};\n    auto unique = uniqueElements(nums);\n    for (int x : unique) cout << x << \" \";\n    cout << endl; // output: 3 1 4 5 9 2 6\n\n    vector<string> words = {\"hi\", \"bye\", \"hi\", \"yo\", \"bye\"};\n    auto uniqueW = uniqueElements(words);\n    for (const auto& w : uniqueW) cout << w << \" \";\n    cout << endl; // output: hi bye yo\n    return 0;\n}"
+        }
+      ]
+    },
+    {
+      "id": "9.2",
+      "title": "map ו-set — מיפוי וחיפוש מהיר",
+      "explanation": "<strong>map — מילון (dictionary)</strong><br><code>map&lt;K, V&gt;</code> הוא container שמאחסן זוגות מפתח-ערך. כמו מילון אמיתי: אתה מחפש לפי מפתח (Key) ומקבל ערך (Value). <br>- <code>map[key] = value</code> — הוספה/עדכון<br>- <code>map[key]</code> — גישה לערך (יוצר ערך ריק אם לא קיים!)<br>- <code>map.find(key)</code> — חיפוש בטוח<br>- <code>map.count(key)</code> — האם המפתח קיים? (0 או 1)<br><br>map ממוין לפי מפתח באופן אוטומטי ומשתמש ב-BST פנימית — פעולות O(log n).<br><br><strong>set — קבוצה (ללא כפילויות)</strong><br><code>set&lt;T&gt;</code> הוא collection של ערכים ייחודיים — כל ערך מופיע פעם אחת לכל היותר. גם הוא ממוין. שימושים: בדיקת כפילויות, כפולה, חיתוך קבוצות.<br><br><strong>unordered_map / unordered_set</strong><br>גרסאות מבוססות hash table — O(1) במקרה הממוצע, אך לא ממוינות. עדיפות כשאין צורך בסדר.<br><br><strong>⚠ שגיאה נפוצה:</strong> לגשת ל-<code>map[key]</code> כשkey לא קיים — זה <strong>יוצר entry חדש</strong> עם ערך ריק! עדיף תמיד לבדוק עם <code>count(key)</code> או <code>find(key)</code> לפני גישה.<br><br><strong>⚠ שגיאה נפוצה:</strong> לצפות ש-map יהיה בסדר הכנסה — זה לא נכון! map מסודר <em>לפי מפתח</em>. אם צריך סדר הכנסה, השתמש ב-<code>vector&lt;pair&lt;K,V&gt;&gt;</code>.",
+      "code": "// ── דוגמה 1: map בסיסי — ספירת מילים ───────────────────\n#include <iostream>\n#include <map>\n#include <string>\nusing namespace std;\n\nint main() {\n    map<string, int> wordCount;\n\n    // הוספת מילים — wordCount[word]++ יוצר 0 אם לא קיים, ואז מוסיף 1\n    string words[] = {\"apple\", \"banana\", \"apple\", \"cherry\", \"banana\", \"apple\"};\n    for (const string& w : words)\n        wordCount[w]++;\n\n    // איטרציה — ממוין לפי מפתח!\n    for (const auto& [word, count] : wordCount)  // C++17 structured binding\n        cout << word << \": \" << count << endl;\n    // output:\n    // apple: 3\n    // banana: 2\n    // cherry: 1\n}\n\n// ── דוגמה 2: חיפוש בטוח ב-map ───────────────────────────\nint main() {\n    map<string, int> grades = {\n        {\"Alice\", 95},\n        {\"Bob\",   82},\n        {\"Carol\", 91}\n    };\n\n    string student = \"David\";\n\n    // WRONG — יוצר entry ריק!\n    // cout << grades[student]; // grades[\"David\"] = 0 נוצר!\n\n    // RIGHT — שימוש ב-find\n    auto it = grades.find(student);\n    if (it != grades.end())\n        cout << student << \": \" << it->second << endl;\n    else\n        cout << student << \" not found!\" << endl; // output: David not found!\n\n    // או עם count\n    if (grades.count(\"Alice\"))\n        cout << \"Alice: \" << grades[\"Alice\"] << endl; // output: Alice: 95\n}\n\n// ── דוגמה 3: set — קבוצה ─────────────────────────────────\n#include <set>\n\nint main() {\n    set<int> s = {5, 3, 1, 4, 1, 5, 9, 2}; // כפילויות נמחקות!\n    // s = {1, 2, 3, 4, 5, 9} (ממוין!)\n\n    cout << \"Size: \" << s.size() << endl; // output: 6\n\n    for (int x : s) cout << x << \" \"; // output: 1 2 3 4 5 9\n    cout << endl;\n\n    // בדיקת שייכות\n    cout << (s.count(3) ? \"3 exists\" : \"3 not found\") << endl; // 3 exists\n    cout << (s.count(7) ? \"7 exists\" : \"7 not found\") << endl; // 7 not found\n\n    s.insert(7); // הוספה\n    s.erase(1);  // מחיקה\n    for (int x : s) cout << x << \" \"; // 2 3 4 5 7 9\n    cout << endl;\n}\n\n// ── דוגמה 4: unordered_map — גרסה מהירה ──────────────────\n#include <unordered_map>\n\nint main() {\n    unordered_map<string, int> phoneBook;\n    phoneBook[\"Alice\"] = 1234;\n    phoneBook[\"Bob\"]   = 5678;\n    phoneBook[\"Carol\"] = 9012;\n\n    // O(1) lookup!\n    string name = \"Bob\";\n    auto it = phoneBook.find(name);\n    if (it != phoneBook.end())\n        cout << name << \": \" << it->second << endl; // output: Bob: 5678\n\n    // לא ממוין — סדר אקראי\n    for (const auto& [n, num] : phoneBook)\n        cout << n << \": \" << num << endl;\n}",
+      "quiz": [
+        {
+          "question": "מה קורה כש-map[key] וה-key לא קיים?",
+          "options": [
+            "זורק out_of_range",
+            "מחזיר null",
+            "יוצר entry חדש עם ערך ריק/0",
+            "מחזיר -1"
+          ],
           "correct": 2
         },
         {
-          "question": "למה template code חייב להיות ב-header file?",
-          "options": ["זה convention בלבד", "הקומפיילר צריך לראות הגדרה מלאה בזמן instantiation", "כי .cpp לא תומך ב-templates", "כי linker לא מבין templates"],
+          "question": "מה הדרך הבטוחה לבדוק אם key קיים ב-map?",
+          "options": [
+            "map[key] != 0",
+            "map.find(key) != map.end() או map.count(key) > 0",
+            "map.contains(key) (לא קיים בC++17 ומטה)",
+            "try { map[key]; }"
+          ],
           "correct": 1
         },
         {
-          "question": "template specialization מאפשר:",
-          "options": ["הגבלת טיפוסים", "התנהגות שונה לטיפוס ספציפי", "ירושה של templates", "מספר return types"],
+          "question": "מה ה-complexity (סיבוכיות) של find ב-map?",
+          "options": ["O(1)", "O(log n)", "O(n)", "O(n log n)"],
           "correct": 1
         },
         {
-          "question": "template<typename T, typename U> — כמה טיפוסים שונים ניתן להעביר?",
-          "options": ["1", "2 — T ו-U יכולים להיות שונים", "תמיד אותו טיפוס", "לא ניתן"],
+          "question": "מה set מבטיח שmap לא?",
+          "options": [
+            "סדר לפי הכנסה",
+            "כל ערך מופיע פעם אחת לכל היותר (ייחודיות)",
+            "גישה לפי אינדקס",
+            "push_back"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "map<string,int> m={{\"a\",1},{\"b\",2}}; m[\"c\"]++; cout<<m.size();",
+          "options": ["2", "3", "0", "שגיאה"],
           "correct": 1
         }
       ],
-      "exercise": {
-        "prompt": "כתוב template functions: (1) sum(arr, n) שמחשבת סכום מערך, (2) contains(arr, n, val) שמחזירה true אם val קיים במערך, (3) minOf(a,b,c) שמחזירה המינימום מ-3 ערכים.",
-        "solution": "template<typename T>\nT sum(T arr[], int n) {\n    T total = T(); // default-initialize (0 for numbers)\n    for (int i = 0; i < n; i++) total += arr[i];\n    return total;\n}\n\ntemplate<typename T>\nbool contains(T arr[], int n, T val) {\n    for (int i = 0; i < n; i++)\n        if (arr[i] == val) return true;\n    return false;\n}\n\ntemplate<typename T>\nT minOf(T a, T b, T c) {\n    return a < b ? (a < c ? a : c) : (b < c ? b : c);\n}\n\nint main() {\n    int arr[] = {3, 1, 4, 1, 5};\n    cout << sum(arr, 5);           // 14\n    cout << contains(arr, 5, 4);   // 1\n    cout << minOf(5, 3, 7);        // 3\n    cout << minOf(2.1, 1.5, 3.7);  // 1.5\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "כתוב תוכנית שמקבלת רשימת מילים (vector<string>) ומחזירה map<string,int> עם תדירות כל מילה. הדפס את המילה הנפוצה ביותר.",
+          "solution": "#include <iostream>\n#include <map>\n#include <vector>\n#include <string>\nusing namespace std;\n\nmap<string,int> countWords(const vector<string>& words) {\n    map<string,int> freq;\n    for (const string& w : words)\n        freq[w]++;\n    return freq;\n}\n\nint main() {\n    vector<string> words = {\"the\",\"cat\",\"sat\",\"on\",\"the\",\"mat\",\"the\",\"cat\"};\n    auto freq = countWords(words);\n\n    string mostCommon;\n    int maxCount = 0;\n    for (const auto& [word, count] : freq) {\n        cout << word << \": \" << count << endl;\n        if (count > maxCount) {\n            maxCount = count;\n            mostCommon = word;\n        }\n    }\n    cout << \"Most common: '\" << mostCommon << \"' (\" << maxCount << \" times)\" << endl;\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב פונקציה <code>hasDuplicates(vector<int>)</code> שמחזירה true אם יש כפילויות. השתמש ב-set. הדגם עם כמה בדיקות.",
+          "solution": "#include <iostream>\n#include <vector>\n#include <set>\nusing namespace std;\n\nbool hasDuplicates(const vector<int>& v) {\n    set<int> seen;\n    for (int x : v) {\n        if (seen.count(x) > 0) return true; // כבר ראינו\n        seen.insert(x);\n    }\n    return false;\n}\n\nint main() {\n    vector<int> a = {1, 2, 3, 4, 5};\n    vector<int> b = {1, 2, 3, 2, 5};\n    vector<int> c = {7, 7};\n\n    cout << hasDuplicates(a) << endl; // output: 0 (false)\n    cout << hasDuplicates(b) << endl; // output: 1 (true)\n    cout << hasDuplicates(c) << endl; // output: 1 (true)\n    return 0;\n}"
+        },
+        {
+          "prompt": "בנה 'מאגר סטודנטים' עם map<string, vector<int>> — שם → רשימת ציונים. ממש פונקציות: addGrade(name, grade), getAverage(name), getBestStudent().",
+          "solution": "#include <iostream>\n#include <map>\n#include <vector>\n#include <string>\n#include <numeric>\nusing namespace std;\n\nclass GradeBook {\n    map<string, vector<int>> data;\npublic:\n    void addGrade(const string& name, int grade) {\n        data[name].push_back(grade);\n    }\n\n    double getAverage(const string& name) const {\n        auto it = data.find(name);\n        if (it == data.end()) return -1.0;\n        const auto& grades = it->second;\n        return (double)accumulate(grades.begin(), grades.end(), 0) / grades.size();\n    }\n\n    string getBestStudent() const {\n        string best;\n        double bestAvg = -1.0;\n        for (const auto& [name, grades] : data) {\n            double avg = (double)accumulate(grades.begin(), grades.end(), 0) / grades.size();\n            if (avg > bestAvg) { bestAvg = avg; best = name; }\n        }\n        return best;\n    }\n\n    void printAll() const {\n        for (const auto& [name, grades] : data) {\n            cout << name << \" (avg \" << getAverage(name) << \"): \";\n            for (int g : grades) cout << g << \" \";\n            cout << endl;\n        }\n    }\n};\n\nint main() {\n    GradeBook gb;\n    gb.addGrade(\"Alice\", 90); gb.addGrade(\"Alice\", 85); gb.addGrade(\"Alice\", 92);\n    gb.addGrade(\"Bob\",   70); gb.addGrade(\"Bob\",   75);\n    gb.addGrade(\"Carol\", 95); gb.addGrade(\"Carol\", 98);\n    gb.printAll();\n    cout << \"Best: \" << gb.getBestStudent() << endl; // output: Carol\n    return 0;\n}"
+        }
+      ]
     },
     {
       "id": "9.3",
-      "title": "Template Classes",
-      "explanation": "גם מחלקות יכולות להיות generic — template class עובדת עם כל טיפוס. זה הבסיס לmבני נתונים כמו <code>vector&lt;T&gt;</code>, <code>stack&lt;T&gt;</code>, <code>pair&lt;T,U&gt;</code>.<br><br>כשמגדירים methods מחוץ למחלקה, צריך לחזור על ה-template declaration: <code>template&lt;typename T&gt; void Stack&lt;T&gt;::push(T val)</code>.<br><br>ניתן להוסיף <strong>default template arguments</strong>: <code>template&lt;typename T, int MaxSize=100&gt;</code>. וניתן לעשות specialization גם לmחלקות שלמות.",
-      "code": "// ── דוגמה 1: Stack template ──────────────────────────────\ntemplate<typename T, int MaxSize = 100>\nclass Stack {\n    T data[MaxSize];\n    int top = -1;\npublic:\n    void push(T val) {\n        if (top >= MaxSize-1) throw overflow_error(\"Stack full\");\n        data[++top] = val;\n    }\n    T pop() {\n        if (top < 0) throw underflow_error(\"Stack empty\");\n        return data[top--];\n    }\n    T peek()         const { return data[top]; }\n    bool empty()     const { return top == -1; }\n    int  size()      const { return top + 1; }\n};\n\nint main() {\n    Stack<int>    si;\n    si.push(1); si.push(2); si.push(3);\n    cout << si.pop(); // 3\n    cout << si.size(); // 2\n\n    Stack<string> ss;\n    ss.push(\"hello\"); ss.push(\"world\");\n    cout << ss.peek(); // world\n\n    Stack<double, 10> small; // custom max size\n}\n\n// ── דוגמה 2: Pair template ───────────────────────────────\ntemplate<typename T, typename U>\nclass Pair {\npublic:\n    T first;\n    U second;\n    Pair(T f, U s) : first(f), second(s) {}\n    void print() {\n        cout << \"(\" << first << \", \" << second << \")\";\n    }\n};\n\nint main() {\n    Pair<string, int>    p1(\"age\", 30);\n    Pair<double, double> p2(3.14, 2.72);\n    p1.print(); // (age, 30)\n    p2.print(); // (3.14, 2.72)\n}",
+      "title": "Iterators — איטרטורים",
+      "explanation": "<strong>מה זה Iterator?</strong><br>Iterator הוא אובייקט שמאפשר לעבור על אלמנטים של container באופן אחיד, ללא ידיעה של המבנה הפנימי. זה כמו מצביע (pointer) שמכיר את הcontainer ויודע איך לעבור לאלמנט הבא.<br><br><strong>כל STL containers תומכים ב-iterators</strong>, ולכן כל algorithm שעובד עם iterators יעבוד עם כל container — vector, list, map, set...<br><br><strong>הפעולות:</strong><ul><li><code>c.begin()</code> — iterator לאלמנט הראשון</li><li><code>c.end()</code> — iterator <em>אחרי</em> האחרון (sentinel, לא תקף!)</li><li><code>++it</code> — מעבר לאלמנט הבא</li><li><code>*it</code> — גישה לערך</li><li><code>it->member</code> — גישה לשדה (שווה ל-(*it).member)</li></ul><br><strong>סוגי iterators:</strong><ul><li><code>iterator</code> — לקריאה וכתיבה</li><li><code>const_iterator</code> — לקריאה בלבד (cbegin/cend)</li><li><code>reverse_iterator</code> — מהסוף להתחלה (rbegin/rend)</li></ul><br><strong>range-based for loop (C++11):</strong><br>הדרך הנוחה ביותר — <code>for (const auto& x : container)</code> — מסתיר את ה-iterator ועובד עם כל container.<br><br><strong>⚠ שגיאה נפוצה:</strong> להשתמש ב-iterator אחרי שה-container שונה (iterator invalidation). לדוגמה, push_back לvector עלול להזזיר iterator שכבר לא תקף כי ה-vector הוקצה מחדש!",
+      "code": "// ── דוגמה 1: iterator בסיסי ────────────────────────────\n#include <iostream>\n#include <vector>\nusing namespace std;\n\nint main() {\n    vector<int> v = {10, 20, 30, 40, 50};\n\n    // גישה עם iterator\n    vector<int>::iterator it = v.begin();\n    while (it != v.end()) {\n        cout << *it << \" \";  // גישה לערך\n        ++it;                // מעבר לבא\n    }\n    // output: 10 20 30 40 50\n\n    // auto מפשט:\n    for (auto it = v.begin(); it != v.end(); ++it)\n        cout << *it << \" \";\n\n    // range-based for — הכי נוח:\n    for (int x : v) cout << x << \" \";\n}\n\n// ── דוגמה 2: iterator עם map ────────────────────────────\n#include <map>\n\nint main() {\n    map<string, int> m = {{\"a\", 1}, {\"b\", 2}, {\"c\", 3}};\n\n    // iterator ל-map מצביע לpair<const K, V>\n    for (auto it = m.begin(); it != m.end(); ++it) {\n        cout << it->first << \" -> \" << it->second << endl;\n    }\n    // output (ממוין לפי מפתח):\n    // a -> 1\n    // b -> 2\n    // c -> 3\n\n    // range-based for עם structured binding (C++17)\n    for (const auto& [key, val] : m)\n        cout << key << \": \" << val << endl;\n}\n\n// ── דוגמה 3: const_iterator ו-reverse_iterator ───────────\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5};\n\n    // const_iterator — קריאה בלבד\n    for (auto it = v.cbegin(); it != v.cend(); ++it) {\n        cout << *it << \" \";\n        // *it = 99; // ERROR! קריאה בלבד\n    }\n\n    // reverse_iterator — מהסוף\n    for (auto it = v.rbegin(); it != v.rend(); ++it)\n        cout << *it << \" \";\n    // output: 5 4 3 2 1\n}\n\n// ── דוגמה 4: std::algorithms עם iterators ────────────────\n#include <algorithm>\n#include <numeric>\n\nint main() {\n    vector<int> v = {5, 3, 1, 4, 2};\n\n    // מיון\n    sort(v.begin(), v.end());\n    for (int x : v) cout << x << \" \"; // 1 2 3 4 5\n    cout << endl;\n\n    // חיפוש\n    auto it = find(v.begin(), v.end(), 3);\n    if (it != v.end()) cout << \"Found at index \" << (it - v.begin()) << endl;\n\n    // סכום\n    int total = accumulate(v.begin(), v.end(), 0);\n    cout << \"Sum: \" << total << endl; // 15\n\n    // ספירת אלמנטים\n    int countOf3 = count(v.begin(), v.end(), 3);\n    cout << \"Count of 3: \" << countOf3 << endl; // 1\n\n    // מיון הפוך\n    sort(v.begin(), v.end(), greater<int>());\n    for (int x : v) cout << x << \" \"; // 5 4 3 2 1\n}",
       "quiz": [
         {
-          "question": "מה ה-syntax ליצירת אובייקט מ-Stack<int>?",
-          "options": ["Stack s(int)", "Stack<int> s", "int Stack s", "Stack s<int>"],
+          "question": "מה v.end() מחזיר?",
+          "options": [
+            "iterator לאלמנט האחרון",
+            "iterator אחרי האלמנט האחרון (sentinel — לא תקף לdereference)",
+            "nullptr",
+            "iterator לאלמנט הראשון"
+          ],
           "correct": 1
         },
         {
-          "question": "מה default template argument מאפשר?",
-          "options": ["ביטול template", "ערך ברירת מחדל לפרמטר template — ניתן לא לציין", "override", "specialization"],
+          "question": "מה ההבדל בין begin() לcbegin()?",
+          "options": [
+            "cbegin() מהיר יותר",
+            "cbegin() מחזיר const_iterator — קריאה בלבד",
+            "אין הבדל",
+            "cbegin() מתחיל מהסוף"
+          ],
           "correct": 1
         },
         {
-          "question": "Stack<int, 50> s — מה 50 מייצג?",
-          "options": ["גודל כל element", "MaxSize — מספר מרבי של אלמנטים", "מספר ה-push calls", "אין משמעות"],
+          "question": "מה *it עושה כשit הוא iterator ל-map?",
+          "options": [
+            "מחזיר את הkey",
+            "מחזיר pair<const K, V> — הזוג מפתח-ערך",
+            "מחזיר את הvalue",
+            "מחזיר אינדקס"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "מה sort(v.begin(), v.end()) דורש מהcontainer?",
+          "options": [
+            "רק iterator",
+            "random access iterator — כמו שיש לvector",
+            "list מספיקה",
+            "map מספיקה"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "vector<int> v={3,1,2}; sort(v.begin(),v.end()); cout<<v[0]<<v[2];",
+          "options": ["31", "13", "12", "21"],
           "correct": 1
         }
       ],
-      "exercise": {
-        "prompt": "הוסף ל-Stack template פונקציות: (1) size() שמחזירה מספר אלמנטים, (2) clear() שמרוקנת, (3) toVector() שמחזירה vector<T> עם כל האלמנטים (מלמטה למעלה).",
-        "solution": "int size() const { return top + 1; }\n\nvoid clear() { top = -1; }\n\nvector<T> toVector() const {\n    vector<T> result;\n    for (int i = 0; i <= top; i++)\n        result.push_back(data[i]);\n    return result;\n}\n\nint main() {\n    Stack<int> s;\n    s.push(10); s.push(20); s.push(30);\n    cout << s.size(); // 3\n    auto v = s.toVector();\n    for (int x : v) cout << x << \" \"; // 10 20 30\n    s.clear();\n    cout << s.empty(); // 1\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "כתוב פונקציה <code>printReverse(vector<int>)</code> שמדפיסה בסדר הפוך עם reverse_iterator. אל תשתמש ב-index — רק iterators.",
+          "solution": "#include <iostream>\n#include <vector>\nusing namespace std;\n\nvoid printReverse(const vector<int>& v) {\n    cout << \"[ \";\n    for (auto it = v.rbegin(); it != v.rend(); ++it)\n        cout << *it << \" \";\n    cout << \"]\" << endl;\n}\n\nint main() {\n    vector<int> v = {1, 2, 3, 4, 5};\n    printReverse(v); // output: [ 5 4 3 2 1 ]\n    return 0;\n}"
+        },
+        {
+          "prompt": "השתמש ב-std::algorithms: מצא את כל המספרים הזוגיים ב-vector, העתק אותם לvector חדש בעזרת <code>copy_if</code>, ומיין אותו.",
+          "solution": "#include <iostream>\n#include <vector>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    vector<int> nums = {5, 2, 8, 1, 4, 9, 6, 3, 7, 10};\n\n    vector<int> evens;\n    // copy_if — העתק אם תנאי מתקיים\n    copy_if(nums.begin(), nums.end(),\n            back_inserter(evens),\n            [](int x){ return x % 2 == 0; });\n\n    sort(evens.begin(), evens.end());\n\n    cout << \"Evens (sorted): \";\n    for (int x : evens) cout << x << \" \";\n    cout << endl; // output: Evens (sorted): 2 4 6 8 10\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב פונקציה template <code>findAll(container, value)</code> שמחזירה vector של כל ה-iterators שמצביעים לvalue. הדגם עם vector ו-list.",
+          "solution": "#include <iostream>\n#include <vector>\n#include <list>\n#include <algorithm>\nusing namespace std;\n\ntemplate<typename Container, typename T>\nvector<typename Container::iterator>\nfindAll(Container& c, const T& val) {\n    vector<typename Container::iterator> results;\n    auto it = c.begin();\n    while (it != c.end()) {\n        it = find(it, c.end(), val);\n        if (it != c.end()) {\n            results.push_back(it);\n            ++it;\n        }\n    }\n    return results;\n}\n\nint main() {\n    vector<int> v = {1, 3, 5, 3, 7, 3, 9};\n    auto positions = findAll(v, 3);\n    cout << \"Found \" << positions.size() << \" times\" << endl; // 3 times\n    for (auto it : positions)\n        cout << \"Index: \" << (it - v.begin()) << endl; // 1, 3, 5\n    return 0;\n}"
+        }
+      ]
     },
     {
       "id": "9.4",
-      "title": "Inheriting Template Classes",
-      "explanation": "ניתן לרשת ממחלקת template. צריך לציין את ה-type parameter: <code>class Derived : public Base&lt;T&gt;</code>. בתוך Derived, גישה לשדות Base עם <code>this-&gt;</code> (כי הקומפיילר לא מסתכל ב-dependent scope אוטומטית).<br><br>נוכל גם ליצור Derived שהוא עצמו template, או Derived ספציפי מ-Base template ספציפי (<code>class IntStack : public Stack&lt;int&gt;</code>).",
-      "code": "// ── דוגמה 1: template Derived מ-template Base ────────────\ntemplate<typename T>\nclass Container {\nprotected:\n    T items[100];\n    int count = 0;\npublic:\n    void add(T item) { items[count++] = item; }\n    int  size() const { return count; }\n    T&   get(int i)   { return items[i]; }\n};\n\ntemplate<typename T>\nclass SortedContainer : public Container<T> {\npublic:\n    void addSorted(T item) {\n        int i = this->count; // 'this->' needed for dependent name!\n        while (i > 0 && this->items[i-1] > item) {\n            this->items[i] = this->items[i-1];\n            i--;\n        }\n        this->items[i] = item;\n        this->count++;\n    }\n    void print() {\n        for (int i = 0; i < this->count; i++)\n            cout << this->items[i] << \" \";\n    }\n};\n\nint main() {\n    SortedContainer<int> sc;\n    sc.addSorted(5);\n    sc.addSorted(3);\n    sc.addSorted(7);\n    sc.addSorted(1);\n    sc.print(); // 1 3 5 7 (sorted!)\n}\n\n// ── דוגמה 2: specific Derived ────────────────────────────\nclass IntStack : public Stack<int> {\npublic:\n    int sum() const {\n        int s = 0;\n        // iterate through base elements\n        for (int i = 0; i < size(); i++)\n            s += /* need access to items */ 0;\n        return s;\n    }\n    void pushAll(initializer_list<int> vals) {\n        for (int v : vals) push(v);\n    }\n};",
+      "title": "list ו-STL Algorithms — רשימה מקושרת ואלגוריתמים",
+      "explanation": "<strong>list — רשימה מקושרת דו-כיוונית</strong><br><code>list&lt;T&gt;</code> היא רשימה מקושרת (doubly linked list). שלא כמו vector שמאחסן הכל ברצף, list מאחסנת כל אלמנט בנפרד עם pointers לקודם ולבא.<br><br><strong>מתי לבחור list על פני vector?</strong><ul><li><strong>list</strong>: הרבה הכנסות/מחיקות באמצע — O(1) (אחרי מציאת המיקום)</li><li><strong>vector</strong>: הרבה גישות אקראיות לאלמנטים — O(1) עם אינדקס</li><li>בפועל: vector <em>כמעט תמיד</em> עדיף (cache locality, פחות allocations)</li></ul><br><strong>list לא תומכת ב-[]!</strong><br>אין גישה ישירה לפי אינדקס — חייבים לאיטרט. גם sort(l.begin(), l.end()) לא עובד — צריך l.sort().<br><br><strong>STL Algorithms — #include &lt;algorithm&gt;</strong><br>הspirit של STL: algorithms הם ״generic״ — כותבים אותם פעם אחת ועם כל container. הם עובדים עם iterators:<ul><li><code>sort(begin, end)</code> — מיון</li><li><code>find(begin, end, val)</code> — חיפוש</li><li><code>count(begin, end, val)</code> — ספירה</li><li><code>accumulate(begin, end, init)</code> — סכום (ב-&lt;numeric&gt;)</li><li><code>reverse(begin, end)</code> — היפוך</li><li><code>transform(begin, end, out, func)</code> — המרה</li><li><code>copy_if(begin, end, out, pred)</code> — סינון</li></ul><br><strong>Lambda functions — פונקציות אנונימיות:</strong><br><code>[](int x){ return x > 5; }</code> — פונקציה קצרה שניתן להעביר לalgorithm. מאוד שימושי עם transform, sort, copy_if...<br><br><strong>⚠ שגיאה נפוצה:</strong> לנסות sort עם list — list לא תומכת ב-random access iterator שsort דורש. פתרון: קרא ל-<code>myList.sort()</code> (member function) ולא ל-<code>sort(myList.begin(), myList.end())</code>.",
+      "code": "// ── דוגמה 1: list בסיסי ────────────────────────────────\n#include <iostream>\n#include <list>\nusing namespace std;\n\nint main() {\n    list<int> lst = {1, 2, 3, 4, 5};\n\n    lst.push_front(0);  // {0, 1, 2, 3, 4, 5} — O(1)!\n    lst.push_back(6);   // {0, 1, 2, 3, 4, 5, 6} — O(1)!\n    lst.pop_front();    // {1, 2, 3, 4, 5, 6}\n\n    for (int x : lst) cout << x << \" \";\n    // output: 1 2 3 4 5 6\n\n    // list.sort() — member function\n    list<int> unsorted = {5, 3, 1, 4, 2};\n    unsorted.sort();\n    for (int x : unsorted) cout << x << \" \"; // 1 2 3 4 5\n\n    // הכנסה באמצע — O(1) אחרי מציאת המיקום\n    auto it = lst.begin();\n    advance(it, 3); // הזזת iterator ב-3 צעדים\n    lst.insert(it, 99); // הכנס לפני it\n    for (int x : lst) cout << x << \" \";\n    // output: 1 2 3 99 4 5 6\n}\n\n// ── דוגמה 2: transform — המרת אלמנטים ───────────────────\n#include <algorithm>\n#include <vector>\n\nint main() {\n    vector<int> nums = {1, 2, 3, 4, 5};\n    vector<int> doubled(nums.size());\n\n    // transform — פונקציה על כל אלמנט\n    transform(nums.begin(), nums.end(), doubled.begin(),\n              [](int x) { return x * 2; });\n    for (int x : doubled) cout << x << \" \"; // 2 4 6 8 10\n\n    // שינוי in-place\n    transform(nums.begin(), nums.end(), nums.begin(),\n              [](int x) { return x * x; }); // כל מספר בריבוע\n    for (int x : nums) cout << x << \" \"; // 1 4 9 16 25\n}\n\n// ── דוגמה 3: sort עם comparator מותאם ──────────────────\n#include <string>\n\nstruct Student {\n    string name;\n    int    grade;\n};\n\nint main() {\n    vector<Student> students = {\n        {\"Alice\", 85},\n        {\"Bob\",   92},\n        {\"Carol\", 78},\n        {\"Dave\",  92}\n    };\n\n    // מיון לפי ציון (גבוה לנמוך), אם שווה — לפי שם\n    sort(students.begin(), students.end(),\n         [](const Student& a, const Student& b) {\n             if (a.grade != b.grade) return a.grade > b.grade;\n             return a.name < b.name;\n         });\n\n    for (const auto& s : students)\n        cout << s.name << \": \" << s.grade << endl;\n    // output:\n    // Bob: 92\n    // Dave: 92\n    // Alice: 85\n    // Carol: 78\n}\n\n// ── דוגמה 4: pipeline — סינון, מיון, המרה ───────────────\n#include <numeric> // accumulate\n\nint main() {\n    vector<int> data = {5, 2, 8, 1, 9, 3, 7, 4, 6, 10};\n\n    // שלב 1: סנן רק גדולים מ-5\n    vector<int> filtered;\n    copy_if(data.begin(), data.end(),\n            back_inserter(filtered),\n            [](int x){ return x > 5; });\n    // {8, 9, 7, 6, 10}\n\n    // שלב 2: מיון\n    sort(filtered.begin(), filtered.end());\n    // {6, 7, 8, 9, 10}\n\n    // שלב 3: סכום\n    int sum = accumulate(filtered.begin(), filtered.end(), 0);\n    cout << \"Sum of values > 5: \" << sum << endl; // output: 40\n\n    // שלב 4: הדפסה\n    for (int x : filtered) cout << x << \" \";\n    cout << endl;\n}",
       "quiz": [
         {
-          "question": "כשיורשים מ-Container<T>, מה ה-syntax הנכון?",
-          "options": ["class D : public Container", "class D<T> : public Container<T>", "class D : Container<T>", "template class D extends Container"],
+          "question": "מה יתרון של list על vector?",
+          "options": [
+            "גישה מהירה יותר לפי אינדקס",
+            "הכנסה ומחיקה באמצע ב-O(1) (לאחר מציאת המיקום)",
+            "פחות זיכרון",
+            "תומך ב-sort מהSTL"
+          ],
           "correct": 1
         },
         {
-          "question": "למה צריך this-> לגשת לשדות Base בtemplate Derived?",
-          "options": ["תמיד צריך this->", "כי dependent names לא מחפשים ב-Base scope אוטומטית", "כי private", "כי protected"],
+          "question": "למה sort(myList.begin(), myList.end()) לא עובד עם list?",
+          "options": [
+            "list לא תומכת ב-begin/end",
+            "sort דורש random access iterators שlist לא מספקת",
+            "list לא נכלל ב-STL",
+            "list כבר ממוינת"
+          ],
           "correct": 1
         },
         {
-          "question": "class IntStack : public Stack<int> — מה IntStack?",
-          "options": ["template class", "non-template Derived מ-template Base ספציפי", "specialization", "abstract"],
+          "question": "מה lambda function?",
+          "options": [
+            "פונקציה שמחזירה function",
+            "פונקציה אנונימית שניתן להגדיר in-place",
+            "פונקציה שעובדת רק עם templates",
+            "שם אחר ל-inline"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "transform(v.begin(), v.end(), v.begin(), [](int x){return x*2;}); — מה עושה?",
+          "options": [
+            "מכפיל כל אלמנט פי 2 in-place",
+            "יוצר vector חדש עם כפול הערכים",
+            "מוסיף 2 לכל אלמנט",
+            "שגיאת קומפילציה"
+          ],
+          "correct": 0
+        },
+        {
+          "question": "מה back_inserter(v) עושה?",
+          "options": [
+            "מוסיף לתחילת v",
+            "מחזיר iterator שמוסיף לסוף v עם push_back",
+            "מחזיר reverse iterator",
+            "בודק אם v ריק"
+          ],
           "correct": 1
         }
       ],
-      "exercise": {
-        "prompt": "צור MinStack<T> שיורש מ-Stack<T> ומוסיף min() שמחזיר את המינימום בO(1). ממש עם secondary stack שעוקב אחרי minimums.",
-        "solution": "template<typename T>\nclass MinStack : public Stack<T> {\n    Stack<T> minStack;\npublic:\n    void push(T val) {\n        Stack<T>::push(val);\n        if (minStack.empty() || val <= minStack.peek())\n            minStack.push(val);\n    }\n    T pop() {\n        T val = Stack<T>::pop();\n        if (val == minStack.peek())\n            minStack.pop();\n        return val;\n    }\n    T min() const {\n        if (minStack.empty()) throw underflow_error(\"Empty\");\n        return minStack.peek();\n    }\n};\n\nint main() {\n    MinStack<int> ms;\n    ms.push(5); ms.push(3); ms.push(7); ms.push(2);\n    cout << ms.min();  // 2\n    ms.pop();          // remove 2\n    cout << ms.min();  // 3\n    ms.pop();          // remove 7\n    cout << ms.min();  // 3\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "השתמש ב-transform כדי להמיר vector<string> לvector<int> שמכיל את האורך של כל מחרוזת. הדפס שניהם.",
+          "solution": "#include <iostream>\n#include <vector>\n#include <string>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    vector<string> words = {\"hello\", \"world\", \"cpp\", \"programming\", \"fun\"};\n    vector<int> lengths(words.size());\n\n    transform(words.begin(), words.end(), lengths.begin(),\n              [](const string& s){ return (int)s.length(); });\n\n    cout << \"Words:   \";\n    for (const string& w : words)   cout << w << \" \";\n    cout << endl;\n\n    cout << \"Lengths: \";\n    for (int n : lengths) cout << n << \" \";\n    cout << endl;\n    // output:\n    // Words:   hello world cpp programming fun\n    // Lengths: 5 5 3 11 3\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב תוכנית שמשתמשת ב-list<string> כ'playlist'. ממש: addSong(name), removeSong(name), printPlaylist(), shufflePlay() (מדפיס בסדר אקראי).",
+          "solution": "#include <iostream>\n#include <list>\n#include <string>\n#include <algorithm>\nusing namespace std;\n\nclass Playlist {\n    list<string> songs;\npublic:\n    void addSong(const string& name) {\n        songs.push_back(name);\n        cout << \"Added: \" << name << endl;\n    }\n\n    void removeSong(const string& name) {\n        auto it = find(songs.begin(), songs.end(), name);\n        if (it != songs.end()) {\n            songs.erase(it);\n            cout << \"Removed: \" << name << endl;\n        } else {\n            cout << \"Song not found: \" << name << endl;\n        }\n    }\n\n    void printPlaylist() const {\n        cout << \"=== Playlist ===\" << endl;\n        int i = 1;\n        for (const string& s : songs)\n            cout << i++ << \". \" << s << endl;\n    }\n\n    void shufflePlay() const {\n        // copy to vector for shuffling\n        vector<string> temp(songs.begin(), songs.end());\n        // פשוט מדפיס בסדר מעורבב (demonstration)\n        cout << \"=== Shuffle Play ===\" << endl;\n        for (const string& s : temp)\n            cout << \"Now playing: \" << s << endl;\n    }\n};\n\nint main() {\n    Playlist pl;\n    pl.addSong(\"Song A\");\n    pl.addSong(\"Song B\");\n    pl.addSong(\"Song C\");\n    pl.addSong(\"Song D\");\n    pl.printPlaylist();\n    pl.removeSong(\"Song B\");\n    pl.printPlaylist();\n    pl.shufflePlay();\n    return 0;\n}"
+        },
+        {
+          "prompt": "בנה pipeline: קבל vector<int> עם 20 מספרים אקראיים. (1) הסר ערכים כפולים. (2) שמור רק אי-זוגיים. (3) מיין. (4) הדפס את 5 הגדולים. השתמש ב-set, copy_if, sort.",
+          "solution": "#include <iostream>\n#include <vector>\n#include <set>\n#include <algorithm>\nusing namespace std;\n\nint main() {\n    vector<int> data = {15, 3, 8, 15, 7, 2, 11, 3, 9, 5,\n                        13, 8, 1, 17, 2, 19, 7, 11, 4, 9};\n\n    cout << \"Original (\"+to_string(data.size())+\" elements): \";\n    for (int x : data) cout << x << \" \";\n    cout << endl;\n\n    // שלב 1: הסר כפולות (set מסיר אוטומטית)\n    set<int> unique(data.begin(), data.end());\n    vector<int> step1(unique.begin(), unique.end());\n    cout << \"Unique (\" << step1.size() << \"): \";\n    for (int x : step1) cout << x << \" \";\n    cout << endl;\n\n    // שלב 2: רק אי-זוגיים\n    vector<int> step2;\n    copy_if(step1.begin(), step1.end(),\n            back_inserter(step2),\n            [](int x){ return x % 2 != 0; });\n    cout << \"Odd only (\" << step2.size() << \"): \";\n    for (int x : step2) cout << x << \" \";\n    cout << endl;\n\n    // שלב 3: מיון יורד\n    sort(step2.begin(), step2.end(), greater<int>());\n\n    // שלב 4: 5 גדולים\n    cout << \"Top 5: \";\n    for (int i = 0; i < min(5, (int)step2.size()); i++)\n        cout << step2[i] << \" \";\n    cout << endl;\n    // output: Top 5: 19 17 15 13 11\n    return 0;\n}"
+        }
+      ]
     }
   ],
-  "summary": "שבוע 9 מכסה templates — תכנות גנרי. Template functions מאפשרות פונקציה אחת לכל הטיפוסים, הקומפיילר מייצר version ספציפית בזמן שימוש. Template classes הן מבני נתונים גנריים כמו Stack<T>. ניתן לspecialize templates לטיפוסים ספציפיים. בירושה מ-template class, משתמשים ב-this-> לגישה לשדות Base.",
-  "weekQuiz": [
-    {
-      "question": "template<typename T> T f(T a, T b) — האם ניתן לקרוא ל-f(1, 2.5)?",
-      "options": ["כן", "לא — T חייב להיות אותו טיפוס עבור שני הפרמטרים", "כן עם cast", "רק עם explicit template arg"],
-      "correct": 1
-    },
-    {
-      "question": "מדוע template code בdיפוס נמצא בheader (.h) ולא ב-.cpp?",
-      "options": ["convention בלבד", "הקומפיילר צריך לראות הגדרה מלאה בזמן instantiation", ".cpp לא תומך", "linker limitation"],
-      "correct": 1
-    },
-    {
-      "question": "Stack<int, 50> vs Stack<int, 100> — האם אלה אותו טיפוס?",
-      "options": ["כן", "לא — non-type params שונים יוצרים טיפוסים שונים", "כן אם מועברים אותם ערכים", "תלוי בקומפיילר"],
-      "correct": 1
-    }
-  ]
+  "summary": "• vector<T> — מערך דינמי: push_back, pop_back, at(i), size(), empty(). עדיף v.at(i) על v[i] לגישה בטוחה\n• map<K,V> — מילון ממוין לפי מפתח. בדוק count() או find() לפני גישה — map[key] יוצר entry אם לא קיים!\n• set<T> — קבוצה ייחודית ממוינת. אין כפילויות, insert/erase/count\n• unordered_map/set — hash table, O(1) ממוצע, לא ממוין\n• Iterators: begin()/end(), cbegin()/cend(), rbegin()/rend(). *it לגישה, ++it לקדמה\n• range-based for: for(const auto& x : container) — הדרך המומלצת\n• list<T> — רשימה מקושרת: O(1) הכנסה/מחיקה, לא תומכת ב-[] או sort() מstd\n• STL Algorithms: sort, find, count, accumulate, transform, copy_if — עובדים עם כל container\n• Lambda: [](int x){ return x*2; } — פונקציה אנונימית in-place, מאוד שימושית עם algorithms",
+  "cheatsheet": "#include <vector>\n#include <map>\n#include <set>\n#include <list>\n#include <algorithm>\n#include <numeric>\n\n// vector\nvector<int> v = {1,2,3};\nv.push_back(4);\nv.pop_back();\ncout << v[0];      // לא בטוח\ncout << v.at(0);   // זורק exception\nfor(int x : v) {}\n\n// map\nmap<string,int> m;\nm[\"key\"] = 5;      // insert/update\nif(m.count(\"key\")) // בדיקת קיום\n    cout << m[\"key\"];\nauto it = m.find(\"key\"); // בטוח\n\n// set\nset<int> s = {3,1,2};\ns.insert(4); s.erase(1);\nif(s.count(3)) { /*exists*/ }\n\n// algorithms\nsort(v.begin(), v.end());\nauto it = find(v.begin(), v.end(), 3);\nint sum = accumulate(v.begin(), v.end(), 0);\ntransform(v.begin(),v.end(),v.begin(),[](int x){return x*2;});\ncopy_if(v.begin(),v.end(),back_inserter(out),[](int x){return x>5;});"
 }

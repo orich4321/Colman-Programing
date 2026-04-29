@@ -1,110 +1,264 @@
 {
-  "title": "קבצים",
-  "description": "קריאה וכתיבה לקבצים, binary files, שמירה וטעינה של אובייקטים",
+  "title": "טיפול בשגיאות — Exception Handling",
+  "description": "try/catch/throw, exception hierarchy, custom exceptions, RAII",
   "topics": [
     {
-      "id": "8.2",
-      "title": "Writing & Reading Files",
-      "explanation": "<code>ofstream</code> — כתיבה לקובץ (output file stream). <code>ifstream</code> — קריאה מקובץ (input file stream). <code>fstream</code> — שניהם בעת ובעונה אחת.<br><br>כשיוצרים stream object עם שם קובץ, הקובץ נפתח אוטומטית. כשה-object יוצא מ-scope, הקובץ נסגר אוטומטית (RAII). כדאי תמיד לבדוק אם הקובץ נפתח בהצלחה ב-<code>is_open()</code>.<br><br>לקריאה שורה שורה: <code>getline()</code>. לקריאה word-by-word: <code>stream >> word</code>. לקריאה עד EOF: לולאה עם <code>while(stream >> val)</code>.",
-      "code": "// ── דוגמה 1: כתיבה וקריאה בסיסית ───────────────────────\n#include <fstream>\n#include <string>\nusing namespace std;\n\nint main() {\n    // Write\n    ofstream out(\"data.txt\");\n    if (!out.is_open()) {\n        cerr << \"Cannot open for writing!\" << endl;\n        return 1;\n    }\n    out << \"Hello World\" << endl;\n    out << 42 << endl;\n    out << 3.14 << endl;\n    out.close(); // optional — auto-closes when out goes out of scope\n\n    // Read line by line\n    ifstream in(\"data.txt\");\n    if (!in.is_open()) {\n        cerr << \"Cannot open for reading!\" << endl;\n        return 1;\n    }\n    string line;\n    while (getline(in, line)) {\n        cout << line << endl;\n    }\n}\n\n// ── דוגמה 2: קריאת מספרים ────────────────────────────────\nint main() {\n    ofstream out(\"numbers.txt\");\n    for (int i = 1; i <= 5; i++) out << i << \" \";\n    out.close();\n\n    ifstream in(\"numbers.txt\");\n    int n, sum = 0;\n    while (in >> n) {\n        sum += n;\n        cout << n << \" \";\n    }\n    cout << \"Sum: \" << sum; // Sum: 15\n}\n\n// ── דוגמה 3: שמירת אובייקטים כ-CSV ─────────────────────\nstruct Student {\n    string name;\n    int age;\n    double gpa;\n};\n\nvoid saveStudent(ofstream& f, const Student& s) {\n    f << s.name << \",\" << s.age << \",\" << s.gpa << \"\\n\";\n}\n\nbool loadStudent(ifstream& f, Student& s) {\n    string line;\n    if (!getline(f, line)) return false;\n    // parse: name,age,gpa\n    size_t p1 = line.find(',');\n    size_t p2 = line.find(',', p1+1);\n    s.name = line.substr(0, p1);\n    s.age  = stoi(line.substr(p1+1, p2-p1-1));\n    s.gpa  = stod(line.substr(p2+1));\n    return true;\n}",
+      "id": "8.1",
+      "title": "try / catch / throw — יסודות הטיפול בשגיאות",
+      "explanation": "<strong>למה בכלל Exception Handling?</strong><br>דמיין שאתה מחלק מספר ב-0, מנסה לפתוח קובץ שלא קיים, או מבקש זיכרון שאין. בלי exception handling, התוכנית פשוט <em>קורסת</em> (crash) — ולמשתמש אין שמץ של מה קרה. <br><br><strong>המנגנון — שלושה מילות מפתח:</strong><ul><li><code>throw</code> — \"לזרוק\" שגיאה: <code>throw runtime_error(\"משהו השתבש\");</code></li><li><code>try { ... }</code> — בלוק של קוד שעשוי לזרוק שגיאה</li><li><code>catch (ExceptionType& e) { ... }</code> — \"לתפוס\" את השגיאה ולטפל בה</li></ul><br><strong>מה קורה בזמן throw?</strong><br>הריצה <em>עוצרת מיד</em> בנקודת ה-throw, מחפשת למעלה בstack המחסנית את ה-catch הכי קרוב שמתאים לסוג השגיאה, ומעבירה אליו את השליטה. כל האובייקטים שנוצרו בדרך נהרסים בסדר הפוך (זה חשוב לRAII!).<br><br><strong>אנלוגיה:</strong> try/catch הוא כמו רשת בטיחות תחת אקרובט. הכיפאים מתנהלים כרגיל (try), אם אחד נופל (throw), הרשת תופסת אותו (catch) ומונעת את ה-crash הגמור.<br><br><strong>⚠ שגיאה נפוצה:</strong> לתפוס exceptions <em>בvalue</em> ולא ב-reference. כתוב תמיד <code>catch (exception& e)</code> עם &, לא <code>catch (exception e)</code>. בלי &, אובדת הinformation של הטיפוס האמיתי (object slicing) וגם פחות יעיל.<br><br><strong>⚠ שגיאה נפוצה:</strong> לכתוב <code>catch (...)</code> אחד שתופס הכל — זה מחביא bugs! תמיד עדיף לתפוס טיפוסים ספציפיים. אם אתה כן כותב <code>catch (...)</code>, תמיד throw מחדש: <code>throw;</code>.",
+      "code": "// ── דוגמה 1: throw ו-catch הכי בסיסיים ──────────────────\n#include <iostream>\n#include <stdexcept>\nusing namespace std;\n\ndouble divide(double a, double b) {\n    if (b == 0)\n        throw runtime_error(\"Cannot divide by zero!\"); // זריקת שגיאה\n    return a / b;\n}\n\nint main() {\n    try {\n        cout << divide(10, 2) << endl;  // output: 5\n        cout << divide(5, 0) << endl;   // זורק exception!\n        cout << \"This won't print\" << endl; // לא יגיע לכאן!\n    } catch (runtime_error& e) {        // תפיסת השגיאה\n        cout << \"Error: \" << e.what() << endl; // output: Error: Cannot divide by zero!\n    }\n    cout << \"Program continues\" << endl; // ממשיך לרוץ!\n}\n\n// ── דוגמה 2: מספר catch blocks ──────────────────────────\nint main() {\n    try {\n        int choice = 2; // שנה ל-1 או 3 לתוצאות שונות\n        if (choice == 1) throw runtime_error(\"runtime error!\");\n        if (choice == 2) throw out_of_range(\"out of range!\");\n        if (choice == 3) throw 42; // זריקת int רגיל!\n    }\n    catch (out_of_range& e) {\n        // נתפס ראשון אם out_of_range\n        cout << \"Range error: \" << e.what() << endl;\n    }\n    catch (runtime_error& e) {\n        cout << \"Runtime: \" << e.what() << endl;\n    }\n    catch (int n) {\n        // תפיסת int\n        cout << \"Caught integer: \" << n << endl;\n    }\n    catch (...) {\n        // תפיסת כל שאר\n        cout << \"Unknown exception!\" << endl;\n    }\n}\n\n// ── דוגמה 3: WRONG vs RIGHT — object slicing ─────────────\nvoid badExample() {\n    try {\n        throw out_of_range(\"too big\");\n    }\n    // WRONG! object slicing — איבדנו את out_of_range info\n    catch (exception e) {\n        cout << e.what() << endl; // עשוי לא לפעול כהלכה\n    }\n}\n\nvoid goodExample() {\n    try {\n        throw out_of_range(\"too big\");\n    }\n    // RIGHT! reference מונע object slicing\n    catch (exception& e) {\n        cout << e.what() << endl; // output: too big\n    }\n}\n\n// ── דוגמה 4: re-throw ────────────────────────────────────\nvoid logAndRethrow() {\n    try {\n        throw runtime_error(\"something failed\");\n    } catch (exception& e) {\n        cout << \"[LOG] Exception: \" << e.what() << endl;\n        throw; // זריקה מחדש של אותה exception!\n    }\n}\n\nint main() {\n    try {\n        logAndRethrow();\n    } catch (exception& e) {\n        cout << \"[MAIN] Caught: \" << e.what() << endl;\n    }\n    // output:\n    // [LOG] Exception: something failed\n    // [MAIN] Caught: something failed\n}",
       "quiz": [
         {
-          "question": "איזה class משמש לכתיבה לקובץ?",
-          "options": ["ifstream", "ofstream", "fstream", "filestream"],
+          "question": "מה קורה לשורות הקוד שאחרי throw בתוך try block?",
+          "options": [
+            "ממשיכות לרוץ כרגיל",
+            "ממשיכות לרוץ אחרי ה-catch",
+            "לא מבוצעות — הריצה קופצת ישירות ל-catch",
+            "מבוצעות אחרי ה-exception נתפס"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "למה חשוב לתפוס exception ב-reference (catch (exception& e)) ולא בvalue?",
+          "options": [
+            "ביצועים בלבד",
+            "object slicing — בלי & אובד מידע הטיפוס האמיתי",
+            "זה רק convention",
+            "בלי & לא מתקמפל"
+          ],
           "correct": 1
         },
         {
-          "question": "מתי קובץ נסגר אוטומטית עם fstream?",
-          "options": ["ידנית בלבד", "כש-stream object נהרס (יוצא מ-scope)", "כש-program מסתיים", "כשקוראים ל-flush"],
+          "question": "מה יודפס? try { throw 5; } catch(string& s){cout<<\"s\";} catch(int n){cout<<n;}",
+          "options": ["s", "5", "שגיאת קומפילציה", "כלום"],
           "correct": 1
         },
         {
-          "question": "כיצד בודקים אם קובץ נפתח בהצלחה?",
-          "options": ["try/catch", "if (!stream.is_open())", "if (stream == null)", "stream.good()"],
+          "question": "מה עושה throw; (ללא ארגומנט) בתוך catch block?",
+          "options": [
+            "זורק exception חדש",
+            "זורק מחדש את ה-exception שנתפס",
+            "יוצא מה-catch",
+            "שגיאת קומפילציה"
+          ],
           "correct": 1
         },
         {
-          "question": "מה getline(in, line) קורא?",
-          "options": ["מילה אחת", "תו אחד", "שורה שלמה עד \\n", "עד EOF"],
+          "question": "מה catch (...) תופס?",
+          "options": [
+            "רק exceptions שיורשות מstd::exception",
+            "רק runtime_error",
+            "כל exception — כולל int, string וכל דבר",
+            "שום דבר — syntax שגוי"
+          ],
           "correct": 2
         }
       ],
-      "exercise": {
-        "prompt": "כתוב תוכנית שכותבת 5 מספרים לקובץ numbers.txt, קוראת אותם, ומדפיסה סכום וממוצע. בדוק שהקובץ נפתח בהצלחה.",
-        "solution": "#include <fstream>\n#include <iostream>\nusing namespace std;\n\nint main() {\n    // Write\n    ofstream out(\"numbers.txt\");\n    if (!out.is_open()) { cerr << \"Write error!\"; return 1; }\n    int vals[] = {10, 20, 30, 40, 50};\n    for (int v : vals) out << v << \"\\n\";\n    out.close();\n\n    // Read and compute\n    ifstream in(\"numbers.txt\");\n    if (!in.is_open()) { cerr << \"Read error!\"; return 1; }\n    int n, sum = 0, count = 0;\n    while (in >> n) {\n        sum += n;\n        count++;\n    }\n    cout << \"Sum: \" << sum << endl;              // 150\n    cout << \"Avg: \" << (double)sum/count << endl; // 30\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "כתוב פונקציה <code>safeDivide(a, b)</code> שזורקת <code>invalid_argument</code> אם b==0. קרא לה עם קלט מהמשתמש ותפוס את השגיאה.",
+          "solution": "#include <iostream>\n#include <stdexcept>\nusing namespace std;\n\ndouble safeDivide(double a, double b) {\n    if (b == 0.0)\n        throw invalid_argument(\"Division by zero is undefined!\");\n    return a / b;\n}\n\nint main() {\n    double a, b;\n    cout << \"Enter two numbers: \";\n    cin >> a >> b;\n    try {\n        double result = safeDivide(a, b);\n        cout << a << \" / \" << b << \" = \" << result << endl;\n    } catch (invalid_argument& e) {\n        cout << \"Error: \" << e.what() << endl;\n    }\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב פונקציה <code>getElement(arr, n, index)</code> שזורקת <code>out_of_range</code> אם index מחוץ לגבולות. הדגם עם catch מסודר.",
+          "solution": "#include <iostream>\n#include <stdexcept>\n#include <string>\nusing namespace std;\n\nint getElement(int arr[], int n, int index) {\n    if (index < 0 || index >= n) {\n        string msg = \"Index \" + to_string(index)\n                   + \" is out of range [0, \" + to_string(n-1) + \"]\";\n        throw out_of_range(msg);\n    }\n    return arr[index];\n}\n\nint main() {\n    int arr[] = {10, 20, 30, 40, 50};\n    int indices[] = {2, -1, 10, 0};\n\n    for (int idx : indices) {\n        try {\n            cout << \"arr[\" << idx << \"] = \"\n                 << getElement(arr, 5, idx) << endl;\n        } catch (out_of_range& e) {\n            cout << \"Caught: \" << e.what() << endl;\n        }\n    }\n    // output:\n    // arr[2] = 30\n    // Caught: Index -1 is out of range [0, 4]\n    // Caught: Index 10 is out of range [0, 4]\n    // arr[0] = 10\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב מחשבון פשוט שתומך ב-+, -, *, /. זרוק <code>invalid_argument</code> לחלוקה ב-0 ו-<code>domain_error</code> לאופרטור לא חוקי. תפוס את שניהם בנפרד.",
+          "solution": "#include <iostream>\n#include <stdexcept>\nusing namespace std;\n\ndouble calculate(double a, char op, double b) {\n    switch (op) {\n        case '+': return a + b;\n        case '-': return a - b;\n        case '*': return a * b;\n        case '/':\n            if (b == 0) throw invalid_argument(\"Division by zero!\");\n            return a / b;\n        default:\n            throw domain_error(string(\"Unknown operator: \") + op);\n    }\n}\n\nint main() {\n    struct TestCase { double a; char op; double b; };\n    TestCase tests[] = {\n        {10, '+', 3},\n        {10, '/', 0},\n        {5,  '%', 2},\n        {8,  '*', 4}\n    };\n\n    for (auto& t : tests) {\n        try {\n            double result = calculate(t.a, t.op, t.b);\n            cout << t.a << \" \" << t.op << \" \" << t.b\n                 << \" = \" << result << endl;\n        }\n        catch (invalid_argument& e) {\n            cout << \"Math error: \" << e.what() << endl;\n        }\n        catch (domain_error& e) {\n            cout << \"Domain error: \" << e.what() << endl;\n        }\n    }\n    return 0;\n}"
+        }
+      ]
+    },
+    {
+      "id": "8.2",
+      "title": "Exception Hierarchy — היררכיית הexceptions",
+      "explanation": "<strong>std::exception — האם מכולם</strong><br>כל ה-exceptions הסטנדרטיים של C++ יורשים ממחלקת הבסיס <code>std::exception</code>. המשמעות: תפיסת <code>exception&</code> תאפשר לתפוס <strong>כל</strong> exception סטנדרטי — מאוד שימושי לטיפול גנרי.<br><br><strong>ה-method המרכזי: <code>what()</code></strong><br>כל exception יורש את <code>virtual const char* what() const noexcept</code> — פונקציה שמחזירה הסבר טקסטואלי על השגיאה. זה מה שמדפיסים בדרך כלל בcatch.<br><br><strong>Exceptions סטנדרטיים חשובים:</strong><ul><li><code>runtime_error</code> — שגיאות שניתן לזהות רק בזמן ריצה</li><li><code>logic_error</code> — שגיאות לוגיות (pre/post condition violations)</li><li><code>out_of_range</code> — אינדקס מחוץ לגבולות (יורש מlogic_error)</li><li><code>invalid_argument</code> — ארגומנט לא חוקי (יורש מlogic_error)</li><li><code>overflow_error</code> — גלישה מספרית (יורש מruntime_error)</li><li><code>bad_alloc</code> — כישלון בהקצאת זיכרון עם new</li></ul><br><strong>סדר catch חשוב!</strong><br>catch blocks נבדקים מלמעלה למטה. אם שמים <code>catch (exception&)</code> לפני <code>catch (runtime_error&)</code>, ה-runtime_error לעולם לא יגיע לcatch שלו — כי <code>exception&</code> יתפוס אותו תחילה. תמיד שים את <strong>הספציפי לפני הכללי</strong>!<br><br><strong>⚠ שגיאה נפוצה:</strong> לשים catch (exception&) ראשון ואז catch (runtime_error&) — הcatch השני לעולם לא יגיע! הקומפיילר אפילו לא יזהיר על זה.",
+      "code": "// ── דוגמה 1: היררכיה — exception כ-base ─────────────────\n#include <iostream>\n#include <stdexcept>\n#include <new> // bad_alloc\nusing namespace std;\n\nvoid demonstrateHierarchy(int choice) {\n    switch (choice) {\n        case 1: throw runtime_error(\"Runtime error\");\n        case 2: throw out_of_range(\"Out of range\");      // יורש מlogic_error\n        case 3: throw invalid_argument(\"Bad argument\");  // יורש מlogic_error\n        case 4: throw overflow_error(\"Overflow\");        // יורש מruntime_error\n    }\n}\n\nint main() {\n    for (int i = 1; i <= 4; i++) {\n        try {\n            demonstrateHierarchy(i);\n        }\n        // ספציפי לפני כללי!\n        catch (out_of_range& e)    { cout << \"[out_of_range] \"    << e.what() << endl; }\n        catch (invalid_argument& e){ cout << \"[invalid_arg] \"     << e.what() << endl; }\n        catch (overflow_error& e)  { cout << \"[overflow] \"        << e.what() << endl; }\n        catch (runtime_error& e)   { cout << \"[runtime_error] \"   << e.what() << endl; }\n        catch (exception& e)       { cout << \"[exception] \"       << e.what() << endl; }\n    }\n    // output:\n    // [runtime_error] Runtime error\n    // [out_of_range] Out of range\n    // [invalid_arg] Bad argument\n    // [overflow] Overflow\n}\n\n// ── דוגמה 2: WRONG — catch בסדר שגוי! ───────────────────\nvoid wrongOrder() {\n    try {\n        throw out_of_range(\"test\");\n    }\n    catch (exception& e) {\n        // זה יתפוס הכל! out_of_range לא יגיע לcatch שלו\n        cout << \"exception: \" << e.what() << endl;\n    }\n    catch (out_of_range& e) {\n        // DEAD CODE — לעולם לא יגיע לכאן!\n        cout << \"out_of_range: \" << e.what() << endl;\n    }\n}\n\n// ── דוגמה 3: bad_alloc ────────────────────────────────────\nvoid memoryError() {\n    try {\n        // מנסה להקצות כמות עצומה — ייכשל\n        int* arr = new int[1000000000000LL]; // 1 טריליון int!\n        delete[] arr;\n    }\n    catch (bad_alloc& e) {\n        cout << \"Memory allocation failed: \" << e.what() << endl;\n    }\n}\n\n// ── דוגמה 4: what() ב-dynamic dispatch ──────────────────\nvoid handleAny(exception& e) {\n    // what() הוא virtual — יציג הtype הנכון!\n    cout << \"Exception: \" << e.what() << endl;\n}\n\nint main() {\n    try {\n        throw overflow_error(\"counter overflowed\");\n    } catch (exception& e) {\n        handleAny(e); // output: Exception: counter overflowed\n    }\n}",
+      "quiz": [
+        {
+          "question": "איזה method מוגדר ב-std::exception ומחזיר הסבר על השגיאה?",
+          "options": ["message()", "toString()", "what()", "describe()"],
+          "correct": 2
+        },
+        {
+          "question": "מה קורה אם שמים catch(exception&) לפני catch(runtime_error&)?",
+          "options": [
+            "הסדר לא משנה",
+            "runtime_error יתפס ב-exception& catch ולעולם לא יגיע ל-runtime_error& catch",
+            "שגיאת קומפילציה",
+            "שניהם יורצו"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "out_of_range יורש מ-?",
+          "options": ["runtime_error", "logic_error", "exception ישירות", "bad_alloc"],
+          "correct": 1
+        },
+        {
+          "question": "מה bad_alloc מסמל?",
+          "options": ["קריאה לפונקציה לא קיימת", "כישלון בהקצאת זיכרון עם new", "חלוקה ב-0", "קובץ לא נמצא"],
+          "correct": 1
+        },
+        {
+          "question": "מה הדרך הנכונה לתפוס כל exception סטנדרטי?",
+          "options": [
+            "catch (...)",
+            "catch (exception& e)",
+            "catch (runtime_error& e)",
+            "catch (all& e)"
+          ],
+          "correct": 1
+        }
+      ],
+      "exercise": [
+        {
+          "prompt": "כתוב פונקציה שזורקת exceptions שונים לפי קלט (1=runtime_error, 2=out_of_range, 3=invalid_argument). תפוס כל אחד בנפרד בסדר הנכון (ספציפי לפני כללי).",
+          "solution": "#include <iostream>\n#include <stdexcept>\nusing namespace std;\n\nvoid throwByType(int type) {\n    if (type == 1) throw runtime_error(\"Something went wrong at runtime\");\n    if (type == 2) throw out_of_range(\"Index out of bounds\");\n    if (type == 3) throw invalid_argument(\"Argument is not valid\");\n    throw exception();\n}\n\nint main() {\n    for (int i = 1; i <= 4; i++) {\n        try {\n            throwByType(i);\n        }\n        catch (out_of_range& e)    { cout << \"[out_of_range]: \"    << e.what() << endl; }\n        catch (invalid_argument& e) { cout << \"[invalid_arg]: \"     << e.what() << endl; }\n        catch (runtime_error& e)   { cout << \"[runtime_error]: \"   << e.what() << endl; }\n        catch (exception& e)       { cout << \"[exception]: \"       << e.what() << endl; }\n    }\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב פונקציה <code>allocate(size)</code> שמקצה מערך של size ints. אם size <= 0, זרוק invalid_argument. אם size > 1000000, זרוק overflow_error. בדוק שניהם.",
+          "solution": "#include <iostream>\n#include <stdexcept>\nusing namespace std;\n\nint* allocate(int size) {\n    if (size <= 0)\n        throw invalid_argument(\"Size must be positive, got: \" + to_string(size));\n    if (size > 1000000)\n        throw overflow_error(\"Size too large: \" + to_string(size));\n    return new int[size]{};\n}\n\nint main() {\n    int sizes[] = {5, -1, 2000000, 100};\n    for (int s : sizes) {\n        try {\n            int* arr = allocate(s);\n            cout << \"Allocated \" << s << \" ints\" << endl;\n            delete[] arr;\n        }\n        catch (invalid_argument& e) {\n            cout << \"Invalid: \" << e.what() << endl;\n        }\n        catch (overflow_error& e) {\n            cout << \"Overflow: \" << e.what() << endl;\n        }\n    }\n    return 0;\n}"
+        }
+      ]
     },
     {
       "id": "8.3",
-      "title": "Opening Files — Modes",
-      "explanation": "ניתן לפתוח קובץ במצבים שונים:<ul><li><code>ios::in</code> — קריאה</li><li><code>ios::out</code> — כתיבה (מוחק תוכן קיים!)</li><li><code>ios::app</code> — הוספה לסוף (append)</li><li><code>ios::ate</code> — פותח ומיצם לסוף</li><li><code>ios::trunc</code> — מוחק תוכן קיים (ברירת מחדל עם ios::out)</li><li><code>ios::binary</code> — מצב בינארי</li></ul>ניתן לשלב: <code>ios::in | ios::out</code>.<br><br>טעות נפוצה: לשכוח שifstream יוצר קובץ חדש אם לא קיים — ofstream כן יוצר, ifstream לא.",
-      "code": "// ── דוגמה 1: append mode ─────────────────────────────────\nofstream log(\"log.txt\", ios::app); // append, don't overwrite\nlog << \"New log entry\" << endl;\nlog.close();\n\n// ── דוגמה 2: check if file exists ─────────────────────────\nifstream check(\"config.txt\");\nif (!check.is_open()) {\n    cerr << \"Config not found!\" << endl;\n} else {\n    cout << \"Config loaded\" << endl;\n    check.close();\n}\n\n// ── דוגמה 3: read/write with fstream ────────────────────\nfstream rw(\"data.txt\", ios::in | ios::out | ios::ate);\nif (rw.is_open()) {\n    rw << \"Appended content\"; // write at end\n    rw.seekg(0);              // seek to beginning for reading\n    string line;\n    while (getline(rw, line))\n        cout << line << endl;\n}\n\n// ── דוגמה 4: timestamp logger ────────────────────────────\n#include <ctime>\nvoid logEvent(const string& event) {\n    ofstream log(\"events.log\", ios::app);\n    time_t now = time(nullptr);\n    string ts = ctime(&now);\n    ts.pop_back(); // remove trailing newline\n    log << \"[\" << ts << \"] \" << event << \"\\n\";\n}",
+      "title": "Custom Exceptions — exceptions מותאמות אישית",
+      "explanation": "<strong>למה ליצור exceptions מותאמות?</strong><br>ה-exceptions הסטנדרטיים (runtime_error וכו') הם כלליים. בפרויקט אמיתי, רוצים exceptions שנושאות <em>מידע ספציפי לדומיין</em>: מספר שגיאה, קוד HTTP, שם השדה שנכשל, וכו'. Exception מותאמת גם מאפשרת <strong>להבחין בדיוק</strong> בין סוגי שגיאות שונים של הפרויקט שלך.<br><br><strong>איך יוצרים?</strong><br>יורשים מ-<code>std::exception</code> (או מאחת מהיורשות שלה) ומ-override את <code>what()</code>:<br><code>class MyError : public exception { ... const char* what() const noexcept override { return msg.c_str(); } };</code><br><br><strong>noexcept — מה זה?</strong><br><code>noexcept</code> הוא הבטחה לקומפיילר שהפונקציה <strong>לא תזרוק exceptions</strong>. <code>what()</code> תמיד מוגדרת עם <code>noexcept</code>. אל תשים <code>noexcept</code> על פונקציות שעשויות לזרוק!<br><br><strong>ירושה היררכית של exceptions:</strong><br>ניתן לבנות היררכיה שלמה: <code>AppException → DatabaseException → ConnectionException</code>. אז catch (DatabaseException&) יתפוס גם ConnectionException. זה כוח גדול!<br><br><strong>⚠ שגיאה נפוצה:</strong> לשמור את ה-message כ-<code>const char*</code> שמצביע למחרוזת זמנית שנהרסה. תמיד שמור כ-<code>std::string</code> בתוך האובייקט ותחזיר <code>msg.c_str()</code>.",
+      "code": "// ── דוגמה 1: exception מותאמת פשוטה ─────────────────────\n#include <iostream>\n#include <stdexcept>\n#include <string>\nusing namespace std;\n\nclass DatabaseError : public exception {\n    string message;\npublic:\n    DatabaseError(const string& msg) : message(msg) {}\n\n    // חובה לכתוב const noexcept! כי כך מוגדר ב-exception\n    const char* what() const noexcept override {\n        return message.c_str();\n    }\n};\n\nvoid connectToDatabase(const string& host) {\n    if (host.empty())\n        throw DatabaseError(\"Host name cannot be empty\");\n    if (host == \"invalid\")\n        throw DatabaseError(\"Cannot connect to: \" + host);\n    cout << \"Connected to \" << host << endl;\n}\n\nint main() {\n    string hosts[] = {\"localhost\", \"invalid\", \"\"};\n    for (auto& h : hosts) {\n        try {\n            connectToDatabase(h);\n        } catch (DatabaseError& e) {\n            cout << \"DB Error: \" << e.what() << endl;\n        }\n    }\n    // output:\n    // Connected to localhost\n    // DB Error: Cannot connect to: invalid\n    // DB Error: Host name cannot be empty\n}\n\n// ── דוגמה 2: exception עם מידע נוסף ─────────────────────\nclass ValidationError : public exception {\n    string fieldName;\n    string reason;\n    string fullMessage;\npublic:\n    ValidationError(const string& field, const string& why)\n        : fieldName(field), reason(why),\n          fullMessage(\"Validation failed for '\" + field + \"': \" + why) {}\n\n    const char* what()           const noexcept override { return fullMessage.c_str(); }\n    const string& getField()     const { return fieldName; }\n    const string& getReason()    const { return reason; }\n};\n\nstruct User {\n    string name;\n    int    age;\n    string email;\n};\n\nvoid validateUser(const User& u) {\n    if (u.name.empty())\n        throw ValidationError(\"name\", \"cannot be empty\");\n    if (u.age < 0 || u.age > 150)\n        throw ValidationError(\"age\", \"must be between 0 and 150, got: \" + to_string(u.age));\n    if (u.email.find('@') == string::npos)\n        throw ValidationError(\"email\", \"must contain @\");\n}\n\nint main() {\n    User u = {\"\", 25, \"test@mail.com\"};\n    try {\n        validateUser(u);\n    } catch (ValidationError& e) {\n        cout << e.what() << endl;         // Validation failed for 'name': cannot be empty\n        cout << \"Field: \" << e.getField() << endl; // Field: name\n    }\n}\n\n// ── דוגמה 3: היררכיית exceptions ────────────────────────\nclass AppException : public exception {\n    string msg;\npublic:\n    AppException(const string& m) : msg(m) {}\n    const char* what() const noexcept override { return msg.c_str(); }\n};\n\nclass NetworkException : public AppException {\n    int errorCode;\npublic:\n    NetworkException(const string& m, int code)\n        : AppException(m), errorCode(code) {}\n    int getCode() const { return errorCode; }\n};\n\nclass TimeoutException : public NetworkException {\npublic:\n    TimeoutException(const string& host)\n        : NetworkException(\"Timeout connecting to \" + host, 408) {}\n};\n\nvoid simulateNetwork(int scenario) {\n    if (scenario == 1) throw TimeoutException(\"api.example.com\");\n    if (scenario == 2) throw NetworkException(\"Connection refused\", 503);\n    if (scenario == 3) throw AppException(\"General app error\");\n}\n\nint main() {\n    for (int i = 1; i <= 3; i++) {\n        try {\n            simulateNetwork(i);\n        }\n        catch (TimeoutException& e)  { cout << \"Timeout: \"  << e.what() << \" (\" << e.getCode() << \")\" << endl; }\n        catch (NetworkException& e)  { cout << \"Network: \"  << e.what() << \" (\" << e.getCode() << \")\" << endl; }\n        catch (AppException& e)      { cout << \"App: \"      << e.what() << endl; }\n    }\n    // output:\n    // Timeout: Timeout connecting to api.example.com (408)\n    // Network: Connection refused (503)\n    // App: General app error\n}",
       "quiz": [
         {
-          "question": "איזה mode מוסיף לסוף קובץ קיים?",
-          "options": ["ios::out", "ios::in", "ios::app", "ios::trunc"],
-          "correct": 2
-        },
-        {
-          "question": "מה קורה כשפותחים קובץ עם ofstream ללא mode נוסף?",
-          "options": ["append", "תוכן קיים נמחק (trunc הוא ברירת מחדל)", "read-only", "binary"],
+          "question": "ממה צריך לרשת כדי ליצור exception מותאמת אישית?",
+          "options": [
+            "מ-Error",
+            "מ-std::exception (או אחת מיורשותיה)",
+            "אין צורך לרשת — כל class יכול להיות exception",
+            "מ-RuntimeError"
+          ],
           "correct": 1
         },
         {
-          "question": "כיצד פותחים קובץ לקריאה וכתיבה בו-זמנית?",
-          "options": ["fstream f(name, ios::in | ios::out)", "ofstream f(name, ios::in)", "ifstream f(name, ios::out)", "לא ניתן"],
-          "correct": 0
+          "question": "מה noexcept אומר לקומפיילר?",
+          "options": [
+            "הפונקציה לא קיימת",
+            "הפונקציה מובטחת לא לזרוק exceptions",
+            "הפונקציה תזרוק exception",
+            "לדלג על בדיקות"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "למה לשמור message כ-std::string ולא כ-const char*?",
+          "options": [
+            "std::string מהיר יותר",
+            "const char* יכול להצביע לזיכרון שנהרס, string בטוח",
+            "הקומפיילר דורש string",
+            "const char* לא עובד עם exceptions"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "אם TimeoutException יורשת מ-NetworkException, ו-NetworkException יורשת מ-AppException — מה catch(NetworkException&) יתפוס?",
+          "options": [
+            "רק NetworkException",
+            "NetworkException וגם TimeoutException",
+            "רק AppException",
+            "כל exception"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "מה הפלט? class E:public exception{public: const char* what()const noexcept override{return \"my error\";}}; try{throw E();}catch(exception&e){cout<<e.what();}",
+          "options": [
+            "exception",
+            "my error",
+            "שגיאת קומפילציה",
+            "כלום"
+          ],
+          "correct": 1
         }
       ],
-      "exercise": {
-        "prompt": "כתוב תוכנית שמוסיפה timestamp לקובץ log.txt בכל הרצה. כל שורה תכלול: [DATE TIME] user ran program. בדוק שהסרת \\n בסוף ה-timestamp.",
-        "solution": "#include <fstream>\n#include <ctime>\n#include <string>\nusing namespace std;\n\nvoid appendLog(const string& message) {\n    ofstream log(\"log.txt\", ios::app);\n    if (!log.is_open()) {\n        cerr << \"Cannot open log file\" << endl;\n        return;\n    }\n    time_t t = time(nullptr);\n    string ts = ctime(&t);\n    ts.pop_back(); // remove trailing '\\n'\n    log << \"[\" << ts << \"] \" << message << \"\\n\";\n}\n\nint main() {\n    appendLog(\"User ran program\");\n    appendLog(\"Session ended\");\n    // log.txt will have timestamped entries appended each run\n    return 0;\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "כתוב <code>StackEmptyException</code> שיורשת מ-<code>runtime_error</code>. השתמש בה ב-Stack class שזורקת אותה כשמנסים pop() על stack ריקה.",
+          "solution": "#include <iostream>\n#include <stdexcept>\n#include <string>\nusing namespace std;\n\nclass StackEmptyException : public runtime_error {\npublic:\n    StackEmptyException()\n        : runtime_error(\"Cannot pop from an empty stack!\") {}\n};\n\nclass IntStack {\n    int data[100];\n    int top = -1;\npublic:\n    void push(int v) { data[++top] = v; }\n    int pop() {\n        if (top < 0) throw StackEmptyException();\n        return data[top--];\n    }\n    bool empty() const { return top == -1; }\n};\n\nint main() {\n    IntStack s;\n    s.push(5); s.push(10);\n    try {\n        cout << s.pop() << endl; // 10\n        cout << s.pop() << endl; // 5\n        cout << s.pop() << endl; // זורק StackEmptyException!\n    } catch (StackEmptyException& e) {\n        cout << \"Stack error: \" << e.what() << endl;\n    } catch (runtime_error& e) {\n        cout << \"Runtime: \" << e.what() << endl;\n    }\n    return 0;\n}"
+        },
+        {
+          "prompt": "בנה היררכיה: <code>ShopException → OutOfStockException</code> ו-<code>ShopException → PaymentException</code>. הוסף לכל אחת מידע רלוונטי. הדגם שימוש עם catch בסדר נכון.",
+          "solution": "#include <iostream>\n#include <stdexcept>\n#include <string>\nusing namespace std;\n\nclass ShopException : public exception {\n    string msg;\npublic:\n    ShopException(const string& m) : msg(m) {}\n    const char* what() const noexcept override { return msg.c_str(); }\n};\n\nclass OutOfStockException : public ShopException {\n    string itemName;\n    int requested, available;\npublic:\n    OutOfStockException(const string& item, int req, int avail)\n        : ShopException(\"Item '\" + item + \"' is out of stock (requested: \"\n                       + to_string(req) + \", available: \" + to_string(avail) + \")\"),\n          itemName(item), requested(req), available(avail) {}\n    const string& getItem() const { return itemName; }\n};\n\nclass PaymentException : public ShopException {\n    double amount;\npublic:\n    PaymentException(double amt)\n        : ShopException(\"Payment declined for $\" + to_string(amt)),\n          amount(amt) {}\n    double getAmount() const { return amount; }\n};\n\nvoid processOrder(const string& item, int qty, double payment) {\n    int stock = 3; // בsimulation\n    if (qty > stock) throw OutOfStockException(item, qty, stock);\n    double price = 50.0 * qty;\n    if (payment < price) throw PaymentException(payment);\n    cout << \"Order processed! \" << qty << \"x \" << item << endl;\n}\n\nint main() {\n    struct Order { string item; int qty; double payment; };\n    Order orders[] = {\n        {\"Widget\", 2, 100.0},  // OK\n        {\"Gadget\", 5, 300.0},  // OutOfStock\n        {\"Thing\",  1, 10.0}    // PaymentError\n    };\n    for (auto& o : orders) {\n        try {\n            processOrder(o.item, o.qty, o.payment);\n        }\n        catch (OutOfStockException& e) { cout << \"Stock: \" << e.what() << endl; }\n        catch (PaymentException& e)    { cout << \"Pay:   \" << e.what() << endl; }\n        catch (ShopException& e)       { cout << \"Shop:  \" << e.what() << endl; }\n    }\n    return 0;\n}"
+        }
+      ]
     },
     {
       "id": "8.4",
-      "title": "Binary Files",
-      "explanation": "כתיבה בינארית שומרת נתונים כמו שהם בזיכרון — מהיר, קומפקטי, ומדויק. <code>write()</code> / <code>read()</code> עובדים עם <code>char*</code> ו-<code>sizeof</code>.<br><br>חשוב: <code>reinterpret_cast&lt;char*&gt;(&obj)</code> ממיר את הכתובת של obj ל-char*. עם binary files ניתן לגשת לרשומה ספציפית ישירות עם <code>seekg()</code> / <code>seekp()</code>.<br><br>בעיות בינאריות: <em>endianness</em> (סדר bytes שונה בין architectures), <em>padding</em> (struct padding עלולה להשתנות). לא מתאים לקבצים שצריכים להיות portable בין מכונות שונות.",
-      "code": "// ── דוגמה 1: כתיבה וקריאה בינארית ──────────────────────\nstruct Record {\n    int id;\n    double value;\n    char name[20];\n};\n\n// Write binary\nRecord r = {1, 3.14, \"Test\"};\nofstream out(\"data.bin\", ios::binary);\nout.write(reinterpret_cast<const char*>(&r), sizeof(r));\nout.close();\n\n// Read binary\nRecord r2;\nifstream in(\"data.bin\", ios::binary);\nin.read(reinterpret_cast<char*>(&r2), sizeof(r2));\ncout << r2.id << \" \" << r2.value << \" \" << r2.name; // 1 3.14 Test\n\n// ── דוגמה 2: מערך records בינארי ────────────────────────\nvoid saveRecords(const vector<Record>& recs, const string& fname) {\n    ofstream out(fname, ios::binary);\n    int count = recs.size();\n    out.write(reinterpret_cast<const char*>(&count), sizeof(count));\n    for (const auto& r : recs)\n        out.write(reinterpret_cast<const char*>(&r), sizeof(r));\n}\n\nvector<Record> loadRecords(const string& fname) {\n    ifstream in(fname, ios::binary);\n    int count;\n    in.read(reinterpret_cast<char*>(&count), sizeof(count));\n    vector<Record> recs(count);\n    for (auto& r : recs)\n        in.read(reinterpret_cast<char*>(&r), sizeof(r));\n    return recs;\n}\n\n// ── דוגמה 3: random access ───────────────────────────────\nRecord getRecord(const string& fname, int index) {\n    ifstream in(fname, ios::binary);\n    in.seekg(sizeof(int) + index * sizeof(Record));\n    Record r;\n    in.read(reinterpret_cast<char*>(&r), sizeof(r));\n    return r;\n}",
+      "title": "RAII — Resource Acquisition Is Initialization",
+      "explanation": "<strong>RAII — אחת העקרונות החשובים בC++</strong><br>RAII אומר: <em>רכוש משאב בconstructor, שחרר אותו בdestructor</em>. כך, כל עוד האובייקט חי — המשאב מוחזק. כשהאובייקט נהרס (יוצא מscope, אפילו בגלל exception) — המשאב משוחרר <strong>אוטומטית</strong>.<br><br><strong>למה זה קשור לExceptions?</strong><br>כשexception נזרקת, C++ מבצע <strong>stack unwinding</strong> — כל האובייקטים שנוצרו בdרך נהרסים בסדר הפוך. אם שמרת resources בRAII objects, הם ישוחררו אוטומטית — <em>גם אם exception נזרקה!</em><br><br><strong>אנלוגיה:</strong> RAII הוא כמו להשכיר מכונית עם ביטוח שאומר \"אתה אחראי עד שמחזיר את המפתחות\". הconstructor = לקחת את המפתחות. הdestructor = להחזיר אותם. גם אם קרה תאונה (exception) — הביטוח (destructor) מטפל בהחזרה.<br><br><strong>הבעיה שRAII פותר:</strong><br>בלי RAII:<code><br>void badFunc() {<br>&nbsp;&nbsp;int* arr = new int[100];<br>&nbsp;&nbsp;doSomething(); // אם זורק exception — arr לעולם לא יימחק! memory leak<br>&nbsp;&nbsp;delete[] arr; // לא מגיעים לכאן<br>}</code><br><br>עם RAII כל ה-smart pointers (<code>unique_ptr</code>, <code>shared_ptr</code>) בנויים על עיקרון זה.<br><br><strong>⚠ שגיאה נפוצה:</strong> לכתוב <code>new</code> ולסמוך שה-<code>delete</code> תמיד יגיע. כל <code>new</code> חשוף לדליפת זיכרון אם exception נזרקת לפני ה-<code>delete</code>. פתרון: תמיד השתמש ב-RAII class או <code>unique_ptr</code>.",
+      "code": "// ── דוגמה 1: הבעיה בלי RAII ─────────────────────────────\n#include <iostream>\n#include <stdexcept>\nusing namespace std;\n\nvoid badFunction() {\n    int* arr = new int[1000]; // הקצאת זיכרון\n    // ... code that might throw ...\n    throw runtime_error(\"something broke\"); // exception!\n    delete[] arr; // לעולם לא מגיעים לכאן! => memory leak\n}\n\n// ── דוגמה 2: RAII לניהול זיכרון ─────────────────────────\nclass ManagedArray {\n    int* data;\n    int  size;\npublic:\n    // Constructor — רכוש את הזיכרון\n    ManagedArray(int n) : size(n) {\n        data = new int[n]{}; // הקצה ואתחל ל-0\n        cout << \"Array allocated (\" << n << \" ints)\" << endl;\n    }\n\n    // Destructor — שחרר אוטומטית, תמיד!\n    ~ManagedArray() {\n        delete[] data;\n        cout << \"Array freed\" << endl;\n    }\n\n    int& operator[](int i) { return data[i]; }\n    int  getSize() const   { return size; }\n\n    // אסור copy (כדי לא לשחרר פעמיים)\n    ManagedArray(const ManagedArray&) = delete;\n    ManagedArray& operator=(const ManagedArray&) = delete;\n};\n\nvoid goodFunction() {\n    ManagedArray arr(1000); // מוקצה בconstructor\n    arr[0] = 42;\n    cout << arr[0] << endl;\n    throw runtime_error(\"something broke\"); // exception נזרקת!\n    // ManagedArray::~ManagedArray נקרא אוטומטית!\n    // הזיכרון משוחרר גם אחרי exception!\n}\n\nint main() {\n    try {\n        goodFunction();\n    } catch (exception& e) {\n        cout << \"Caught: \" << e.what() << endl;\n    }\n    // output:\n    // Array allocated (1000 ints)\n    // 42\n    // Array freed        <-- הdestructor רץ! אפילו עם exception\n    // Caught: something broke\n}\n\n// ── דוגמה 3: RAII לניהול קבצים ──────────────────────────\n#include <fstream>\n\nclass FileGuard {\n    ofstream file;\npublic:\n    FileGuard(const string& name) {\n        file.open(name);\n        if (!file.is_open())\n            throw runtime_error(\"Cannot open: \" + name);\n        cout << \"File opened: \" << name << endl;\n    }\n    ~FileGuard() {\n        if (file.is_open()) {\n            file.close();\n            cout << \"File closed automatically\" << endl;\n        }\n    }\n    void write(const string& s) { file << s << endl; }\n};\n\nvoid writeData() {\n    FileGuard f(\"output.txt\"); // פתיחה בconstructor\n    f.write(\"Line 1\");\n    f.write(\"Line 2\");\n    // קובץ ייסגר אוטומטית — גם אם exception!\n} // <-- ~FileGuard() נקרא כאן\n\n// ── דוגמה 4: std::unique_ptr — RAII מובנה ───────────────\n#include <memory>\n\nvoid modernRAII() {\n    // unique_ptr מנהל זיכרון אוטומטית\n    unique_ptr<int[]> arr(new int[100]);\n    arr[0] = 42;\n    cout << arr[0] << endl;\n    throw runtime_error(\"oops\");\n    // unique_ptr::~unique_ptr קורא delete[] אוטומטית!\n    // אין memory leak!\n}",
       "quiz": [
         {
-          "question": "למה משתמשים ב-reinterpret_cast<char*> בכתיבה בינארית?",
-          "options": ["להמיר ל-string", "כי write/read מצפים ל-const char* / char*", "לשיפור ביצועים", "כי binary mode דורש זאת"],
+          "question": "מה RAII אומר?",
+          "options": [
+            "Random Access Iterator Interface",
+            "Resource Acquisition Is Initialization — רכוש בconstructor, שחרר בdestructor",
+            "Runtime Allocation and Immediate Initialization",
+            "Read And Iterate Interface"
+          ],
           "correct": 1
         },
         {
-          "question": "מה seekg(offset) עושה?",
-          "options": ["מנגן", "מזיז את קוראה הקריאה ל-offset מתחילת הקובץ", "מוחק נתונים", "פותח קובץ"],
+          "question": "מה stack unwinding?",
+          "options": [
+            "ריקון של stack data structure",
+            "תהליך שC++ עושה כשexception נזרקת — הורס אובייקטים בscopeים שנסגרים",
+            "שחרור מחסנית הקריאות",
+            "איפוס כל המשתנים"
+          ],
           "correct": 1
         },
         {
-          "question": "מה בעיה עם binary files בין מחשבים שונים?",
-          "options": ["הקובץ גדול מדי", "endianness ו-struct padding עלולים להיות שונים", "לא ניתן לקרוא binary בכלל", "אין בעיה"],
+          "question": "מה הבעיה בקוד: int* p=new int(5); doWork(); delete p;",
+          "options": [
+            "new שגוי",
+            "אם doWork() זורקת exception, delete לא יגיע — memory leak",
+            "delete שגוי",
+            "אין בעיה"
+          ],
+          "correct": 1
+        },
+        {
+          "question": "כשאובייקט RAII נוצר בתוך try{}, ונזרקת exception — מה קורה לdestructor שלו?",
+          "options": [
+            "לא נקרא",
+            "נקרא רק אם יש catch",
+            "נקרא אוטומטית כחלק מstack unwinding",
+            "נקרא אחרי ה-catch"
+          ],
+          "correct": 2
+        },
+        {
+          "question": "למה unique_ptr עדיף על new/delete?",
+          "options": [
+            "unique_ptr מהיר יותר",
+            "unique_ptr מנהל שחרור אוטומטי — בטוח גם עם exceptions",
+            "unique_ptr מאפשר שיתוף בין pointers",
+            "unique_ptr לא דורש #include"
+          ],
           "correct": 1
         }
       ],
-      "exercise": {
-        "prompt": "שמור מערך של 3 Students (name char[30], grade int) לקובץ בינארי. קרא אותם חזרה והדפס. הוסף פונקציה שמאפשרת לעדכן ציון של student לפי index.",
-        "solution": "struct StudentRecord {\n    char name[30];\n    int grade;\n};\n\nvoid save(const StudentRecord* arr, int n, const string& fname) {\n    ofstream out(fname, ios::binary);\n    out.write(reinterpret_cast<const char*>(arr), n * sizeof(StudentRecord));\n}\n\nvoid loadAndPrint(const string& fname, int n) {\n    ifstream in(fname, ios::binary);\n    StudentRecord r;\n    for (int i = 0; i < n; i++) {\n        in.read(reinterpret_cast<char*>(&r), sizeof(r));\n        cout << r.name << \": \" << r.grade << endl;\n    }\n}\n\nvoid updateGrade(const string& fname, int idx, int newGrade) {\n    fstream f(fname, ios::in | ios::out | ios::binary);\n    f.seekp(idx * sizeof(StudentRecord) + offsetof(StudentRecord, grade));\n    f.write(reinterpret_cast<const char*>(&newGrade), sizeof(newGrade));\n}\n\nint main() {\n    StudentRecord arr[3] = {{\"Alice\",90},{\"Bob\",75},{\"Carol\",85}};\n    save(arr, 3, \"students.bin\");\n    loadAndPrint(\"students.bin\", 3);\n    updateGrade(\"students.bin\", 1, 95); // update Bob\n    cout << \"After update:\" << endl;\n    loadAndPrint(\"students.bin\", 3);\n}"
-      }
+      "exercise": [
+        {
+          "prompt": "כתוב RAII class <code>TimedBlock</code> שבconstructor שומר את הזמן הנוכחי ומדפיס 'Started'. בdestructor מחשב כמה זמן עבר ומדפיס 'Elapsed: X ms'. השתמש בו עם exception.",
+          "solution": "#include <iostream>\n#include <chrono>\n#include <stdexcept>\nusing namespace std;\n\nclass TimedBlock {\n    chrono::time_point<chrono::high_resolution_clock> start;\n    string name;\npublic:\n    TimedBlock(const string& n) : name(n), start(chrono::high_resolution_clock::now()) {\n        cout << \"[\" << name << \"] Started\" << endl;\n    }\n    ~TimedBlock() {\n        auto end = chrono::high_resolution_clock::now();\n        auto ms = chrono::duration_cast<chrono::microseconds>(end - start).count();\n        cout << \"[\" << name << \"] Elapsed: \" << ms << \" microseconds\" << endl;\n    }\n};\n\nvoid doWork() {\n    TimedBlock t(\"doWork\");\n    for (int i = 0; i < 1000; i++) {} // some work\n    throw runtime_error(\"work failed\");\n} // destructor runs here even after exception!\n\nint main() {\n    try {\n        doWork();\n    } catch (exception& e) {\n        cout << \"Caught: \" << e.what() << endl;\n    }\n    return 0;\n}"
+        },
+        {
+          "prompt": "כתוב RAII class <code>DatabaseConnection</code> שמדמה חיבור לDB. Constructor מקבל connection string, Destructor 'מנתק'. הוסף method <code>query()</code> שזורקת exception. הדגם שהחיבור נסגר גם עם exception.",
+          "solution": "#include <iostream>\n#include <stdexcept>\n#include <string>\nusing namespace std;\n\nclass DatabaseConnection {\n    string connStr;\n    bool connected;\npublic:\n    DatabaseConnection(const string& cs) : connStr(cs), connected(true) {\n        cout << \"[DB] Connected to: \" << connStr << endl;\n    }\n    ~DatabaseConnection() {\n        if (connected) {\n            connected = false;\n            cout << \"[DB] Disconnected from: \" << connStr << endl;\n        }\n    }\n    void query(const string& sql) {\n        if (!connected) throw runtime_error(\"Not connected!\");\n        if (sql.empty())  throw invalid_argument(\"Empty query!\");\n        cout << \"[DB] Query: \" << sql << endl;\n        if (sql == \"SELECT * FROM broken\")\n            throw runtime_error(\"Query failed: table corrupted\");\n    }\n    // Non-copyable\n    DatabaseConnection(const DatabaseConnection&) = delete;\n    DatabaseConnection& operator=(const DatabaseConnection&) = delete;\n};\n\nvoid runApplication() {\n    DatabaseConnection db(\"localhost:5432/mydb\");\n    db.query(\"SELECT * FROM users\");\n    db.query(\"SELECT * FROM broken\"); // זורקת!\n    db.query(\"SELECT * FROM orders\"); // לא מגיעים\n} // ~DatabaseConnection נקרא אוטומטית!\n\nint main() {\n    try {\n        runApplication();\n    } catch (exception& e) {\n        cout << \"App error: \" << e.what() << endl;\n    }\n    // output:\n    // [DB] Connected to: localhost:5432/mydb\n    // [DB] Query: SELECT * FROM users\n    // [DB] Query: SELECT * FROM broken\n    // [DB] Disconnected from: localhost:5432/mydb  <-- אוטומטי!\n    // App error: Query failed: table corrupted\n    return 0;\n}"
+        }
+      ]
     }
   ],
-  "summary": "שבוע 8 מכסה I/O עם קבצים: ofstream לכתיבה, ifstream לקריאה, fstream לשניהם. תמיד בדקו is_open(). modes שונים: out (מוחק), app (מוסיף), binary. קריאה שורה-שורה עם getline(), מספרים עם >>. כתיבה בינארית מהירה וקומפקטית עם write/read + reinterpret_cast, תומכת ב-random access עם seekg/seekp.",
-  "weekQuiz": [
-    {
-      "question": "ofstream f(\"data.txt\"); — מה קורה לתוכן קיים של data.txt?",
-      "options": ["נשמר", "נמחק (ios::trunc ברירת מחדל)", "append", "שגיאה"],
-      "correct": 1
-    },
-    {
-      "question": "מה ההבדל בין טקסט לbinary בקריאת קבצים?",
-      "options": ["אין הבדל", "טקסט מפרש newlines ו-special chars, binary לא", "binary מהיר בלבד", "binary תומך ב-Unicode"],
-      "correct": 1
-    },
-    {
-      "question": "כיצד קוראים רשומה מספציפית (למשל index 5) מקובץ binary?",
-      "options": ["לקרוא עד ל-index 5", "seekg(5 * sizeof(Record)) ואז read", "fstream לא תומך ב-random access", "seekg(5)"],
-      "correct": 1
-    }
-  ]
+  "summary": "• try/catch/throw — try מגדיר את הבלוק הבטוח, throw זורק שגיאה, catch תופס אותה\n• כשexception נזרקת: הריצה עוצרת, ה-stack נפרם, ה-catch הכי קרוב שמתאים תופס\n• תמיד תפוס ב-reference: catch(exception& e) ולא catch(exception e)\n• סדר catch: ספציפי לפני כללי! catch(exception&) ראשון יאכל הכל\n• std::exception — בסיס לכל exceptions. what() מחזיר תיאור טקסטואלי\n• Custom exceptions: יורשים מstd::exception, override ל-what(), שמור message כ-string\n• RAII: רכוש בconstructor, שחרר בdestructor — בטוח גם עם exceptions\n• stack unwinding: כשexception נזרקת, C++ הורס אובייקטים בסדר הפוך\n• unique_ptr מממש RAII לזיכרון — ישמש תמיד במקום new/delete גולמי",
+  "cheatsheet": "// throw\nthrow runtime_error(\"message\");\nthrow invalid_argument(\"bad arg\");\nthrow out_of_range(\"index\");\n\n// try/catch\ntry {\n    riskyFunction();\n} catch (out_of_range& e) {  // ספציפי ראשון!\n    cout << e.what();\n} catch (runtime_error& e) {\n    cout << e.what();\n} catch (exception& e) {     // כללי אחרון\n    cout << e.what();\n} catch (...) {              // הכל השאר\n    throw;                   // re-throw\n}\n\n// Custom exception\nclass MyError : public exception {\n    string msg;\npublic:\n    MyError(const string& m) : msg(m) {}\n    const char* what() const noexcept override {\n        return msg.c_str();\n    }\n};\n\n// RAII\nclass Resource {\npublic:\n    Resource()  { /* acquire */ }\n    ~Resource() { /* release — always! */ }\n};\n\n// unique_ptr (RAII built-in)\n#include <memory>\nunique_ptr<int[]> arr(new int[100]);"
 }
